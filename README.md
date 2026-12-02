@@ -1,9 +1,10 @@
 # E142Transfer — 多格式晶圆图工具箱（解析库 + WaferMapStudio 查看器）
 
 面向 PL 检测上位机的 .NET 10 工具箱：**E142Transfer 解析库**把 E142 / G85 / SINF / CSV
-等多格式晶圆图收敛为中性模型，**WaferMapStudio WPF 查看器**在其上提供加载、切换、
-渲染、明细与日志的完整 UI。分层规范见 [AGENTS.md](./AGENTS.md)，领域知识库见
-[docs/README.md](./docs/README.md)。
+等多格式晶圆图收敛为中性模型，**WaferMapStudio WPF 应用**在其上提供加载、切换、
+渲染、明细与日志的完整 UI。应用按功能拆为两个**相互独立的主程序入口**（图谱解析 /
+插补算法），共享主题与宿主能力，彼此不引用。分层规范见 [AGENTS.md](./AGENTS.md)，
+领域知识库见 [docs/README.md](./docs/README.md)。
 
 ## 功能总览
 
@@ -16,31 +17,33 @@
 - E142 TransferMap 解析/生成、坐标归一化、3D 堆叠反查；
 - CSV 写出适配器与导入门面 `WaferMapImporter`。
 
-**WaferMapStudio 查看器（src/WaferMapStudio.*）**
-- 加载 / 多文档切换 / 自动识别（解析错误进日志区，不静默吞错）；
-- 解析信息面板：格式、读取器、网格、**die 尺寸（宽 × 高 µm）**、**物理幅面（mm）**、有效 die / 良品 / 良率、类别分布、Substrate/Device；无步距的文件显示「—」而非伪造 0；
-- 「选中 die」栏三行完整信息：格位 + Bin + 类别 · 中心物理坐标（µm，相对网格原点）· die 宽高（µm）；
-- die 明细 DataGrid（虚拟化，含 物理X / 物理Y / die 尺寸 列）与解析/运行日志区；
-- 可复用 `WaferMapView` 控件：Canvas 逐格渲染 + Viewbox 自适应，BinCode → 颜色
+**WaferMapStudio 应用（src/WaferMapStudio.*）**
+两个独立入口，互不依赖；共享主题（`WaferMapStudio.Shell`）与 Host 装配：
+
+- **图谱解析入口**（`WaferMapStudio.App`）：加载 / 多文档切换 / 自动识别（解析错误进日志区，不静默吞错）；
+  - 解析信息面板：格式、读取器、网格、**die 尺寸（宽 × 高 µm）**、**物理幅面（mm）**、有效 die / 良品 / 良率、类别分布、Substrate/Device；无步距的文件显示「—」而非伪造 0；
+  - 「选中 die」栏三行完整信息：格位 + Bin + 类别 · 中心物理坐标（µm，相对网格原点）· die 宽高（µm）；
+  - die 明细 DataGrid（虚拟化，含 物理X / 物理Y / die 尺寸 列）与解析/运行日志区；
+- **插补算法入口**（`WaferMapStudio.InterpolationApp`）：典型工业场景下拉框（CNC 高速铣削 / 贴片机取放 / 激光切割 / 晶圆检测线扫 / 点胶焊线，
+  选择后自动套用整套参数并立即执行插补）、预设轨迹与 F/A/J、插补周期、弦高误差、前瞻段数参数输入，
+  展示分段限速表、插补指令采样明细、轨迹预览（起点/终点标记）与三环 PID 闭环跟随误差统计；
+  参数非法时给出可读错误提示，不中断程序。
+- 共用：可复用 `WaferMapView` 控件：Canvas 逐格渲染 + Viewbox 自适应，BinCode → 颜色
   （同类别不同码 = 同色系不同深浅），参考 die 虚线高亮，点选双向绑定，颜色图例浮层；
 - 网格按 die 步距等比绘制：两轴共用同一套「像素/µm」换算（`GridMetrics`），
   3600×1580 / 800×1170 这类非正方形 die 不会被画成正方形，φ200 晶圆仍是正圆；
   上游未给步距（CSV 等）时退化为正方形格子；
 - 图上交互：滚轮缩放（以鼠标位置为中心，1.0 适应视口，上限 8×，换文件自动复位），
   放大后中键/右键拖动平移（左键始终用于点选 die）；
-- 主界面顶栏「功能」下拉菜单：**图谱解析 / 插补算法** 切换（工具栏随页显隐，图谱解析功能不受影响）。
-  插补页支持典型工业场景下拉框（CNC 高速铣削 / 贴片机取放 / 激光切割 / 晶圆检测线扫 / 点胶焊线，
-  选择后自动套用整套参数并立即执行插补）、预设轨迹与 F/A/J、插补周期、弦高误差、前瞻段数参数输入，
-  展示分段限速表、插补指令采样明细、轨迹预览（起点/终点标记）与三环 PID 闭环跟随误差统计；
-  参数非法时给出可读错误提示，不中断程序；
 
 ## 构建 / 运行 / 测试
 
 ```bash
 dotnet build E142Transfer.slnx -c Release          # 0 警告 0 错误
-dotnet test E142Transfer.slnx                       # xunit（5 个测试工程，121 项）
-dotnet run --project tests/E142Transfer.SelfTest    # 解析库自检（99 项 OK）
-dotnet run --project src/WaferMapStudio.App         # 启动查看器
+dotnet test E142Transfer.slnx                       # xunit（5 个测试工程，122 项）
+dotnet run --project tests/E142Transfer.SelfTest    # 解析库自检（全部 OK）
+dotnet run --project src/WaferMapStudio.App                 # 启动「图谱解析」入口
+dotnet run --project src/WaferMapStudio.InterpolationApp    # 启动「插补算法」入口
 dotnet run --project tools/E142Transfer.RealSampleCheck -- <wafer-map 文件路径>
 ```
 
@@ -54,8 +57,10 @@ src/WaferMapStudio.Core/          视觉契约 + 映射器 + BinCode 调色板
 src/WaferMapStudio.Motion/        运动控制契约层 + 插补算法库（Interpolation）
 src/WaferMapStudio.ViewModel/     浏览器/文档 VM、插补演示 VM、IFileDialogService 接口
 src/WaferMapStudio.Rendering/     WaferMapView 可复用控件
-src/WaferMapStudio.App/           WPF 主程序、Host+DI、亮色主题（Themes/Light.xaml）
-tests/E142Transfer.SelfTest/      解析库自检程序（99 项）
+src/WaferMapStudio.Shell/         共享模块：亮色主题（Themes/Light.xaml）、文件对话框、Host 生命周期
+src/WaferMapStudio.App/           图谱解析独立入口（WinExe）
+src/WaferMapStudio.InterpolationApp/  插补算法独立入口（WinExe）
+tests/E142Transfer.SelfTest/      解析库自检程序
 tests/WaferMapStudio.*.Tests/     xunit 单测
 tools/E142Transfer.RealSampleCheck/      真实样本端到端验收工具
 tools/E142Transfer.MotionControlDemo/    插补 + PID 算法控制台示例
@@ -63,8 +68,10 @@ assets/sample-maps/               示例晶圆图
 docs/                             领域知识库（点墨 → bin → E142 → 格式详解 → 工程实现）
 ```
 
-依赖方向（单向）：`App ─► Rendering ─► Core ─► E142Transfer`，
-`App ─► ViewModel ─► Core`，`ViewModel ─► Motion（含插补算法库）`。
+依赖方向（单向）：
+`App ─► Rendering ─► Core ─► E142Transfer`，`App ─► ViewModel ─► Core`，`ViewModel ─► Motion（含插补算法库）`；
+`App ─► Shell`、`InterpolationApp ─► Shell`、`InterpolationApp ─► ViewModel`，
+`Shell ─► ViewModel`（共享主题、文件对话框、Host 装配）。两个入口之间无任何引用。
 
 ## 解析库 Schema 依据（SEMI E142）
 
@@ -105,4 +112,4 @@ MapData
 
 ## 版本
 
-单点维护于 [Directory.Build.props](./Directory.Build.props)（当前 0.3.0）。
+单点维护于 [Directory.Build.props](./Directory.Build.props)（当前 0.4.0）。

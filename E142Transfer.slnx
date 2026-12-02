@@ -20,7 +20,9 @@
     <Project Path="src/WaferMapStudio.Lighting/WaferMapStudio.Lighting.csproj" />
     <Project Path="src/WaferMapStudio.ViewModel/WaferMapStudio.ViewModel.csproj" />
     <Project Path="src/WaferMapStudio.Rendering/WaferMapStudio.Rendering.csproj" />
+    <Project Path="src/WaferMapStudio.Shell/WaferMapStudio.Shell.csproj" />
     <Project Path="src/WaferMapStudio.App/WaferMapStudio.App.csproj" />
+    <Project Path="src/WaferMapStudio.InterpolationApp/WaferMapStudio.InterpolationApp.csproj" />
   </Folder>
 
   <Folder Name="/tests/">

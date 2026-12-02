@@ -1,36 +1,30 @@
 using System.Windows;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using WaferMapStudio.App.ViewModels;
+using WaferMapStudio.Shell.Hosting;
 
 namespace WaferMapStudio.App;
 
 /// <summary>
-/// 应用入口：只做 Host 构建与 DI 装配，禁止业务逻辑。
-/// 注册表见 AppServices（与测试共用同一份，避免「注册与实际构造不一致」）。
+/// 图谱解析独立入口：只装配「图谱解析」相关服务与主窗口，不感知插补算法。
+/// Host 生命周期复用共享模块 <see cref="StudioHost"/>；注册表见 <see cref="AppServices"/>。
 /// </summary>
 public partial class App : Application
 {
-    private IHost? _host;
+    private readonly StudioHost _host = new();
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        var builder = Host.CreateApplicationBuilder();
-        builder.Services.AddWaferMapStudioApp();
+        _host.Start(services => services.AddMapParsingApp());
 
-        _host = builder.Build();
-        _host.Start();
-
-        MainWindow = _host.Services.GetRequiredService<MainWindow>();
+        MainWindow = _host.Resolve<MainWindow>();
         MainWindow.Show();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
-        _host?.StopAsync(TimeSpan.FromSeconds(2)).GetAwaiter().GetResult();
-        _host?.Dispose();
+        _host.Dispose();
         base.OnExit(e);
     }
 }

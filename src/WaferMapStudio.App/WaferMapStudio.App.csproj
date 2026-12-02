@@ -13,6 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\WaferMapStudio.Shell\WaferMapStudio.Shell.csproj" />
     <ProjectReference Include="..\WaferMapStudio.Core\WaferMapStudio.Core.csproj" />
     <ProjectReference Include="..\WaferMapStudio.ViewModel\WaferMapStudio.ViewModel.csproj" />
     <ProjectReference Include="..\WaferMapStudio.Rendering\WaferMapStudio.Rendering.csproj" />

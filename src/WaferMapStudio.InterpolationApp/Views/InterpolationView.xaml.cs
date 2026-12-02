@@ -2,10 +2,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
-using WaferMapStudio.App.ViewModels;
 using WaferMapStudio.ViewModel;
 
-namespace WaferMapStudio.App.Views;
+namespace WaferMapStudio.InterpolationApp.Views;
 
 /// <summary>
 /// 插补算法演示页。代码后台只做一件事：把 VM 里的轨迹点按包围盒缩放画到 Canvas 上，

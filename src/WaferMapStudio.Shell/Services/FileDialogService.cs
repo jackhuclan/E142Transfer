@@ -1,11 +1,11 @@
 using Microsoft.Win32;
 using WaferMapStudio.ViewModel.Services;
 
-namespace WaferMapStudio.App.Services;
+namespace WaferMapStudio.Shell.Services;
 
 /// <summary>
 /// WPF <see cref="OpenFileDialog"/> 实现（ViewModel 层通过接口使用，
-/// 本层是唯一允许依赖 WPF UI 类型的地方）。
+/// 共享模块是唯一允许依赖 WPF UI 类型的地方；两个入口通过 <see cref="ShellServices"/> 复用）。
 /// </summary>
 public sealed class FileDialogService : IFileDialogService
 {

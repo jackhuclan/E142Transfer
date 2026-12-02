@@ -2,8 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:rendering="clr-namespace:WaferMapStudio.Rendering;assembly=WaferMapStudio.Rendering"
-        xmlns:views="clr-namespace:WaferMapStudio.App.Views"
-        Title="WaferMap Studio · 晶圆图查看器"
+        Title="WaferMap Studio · 晶圆图解析"
         Width="1500" Height="900" MinWidth="1180" MinHeight="700"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource WindowBrush}"
@@ -27,38 +26,21 @@
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="WaferMap Studio · 晶圆图查看器" Style="{StaticResource TitleText}" />
+                        <TextBlock Text="WaferMap Studio · 晶圆图解析" Style="{StaticResource TitleText}" />
                         <TextBlock Text="E142 · G85 · SINF · CSV／XYBin ／ 多格式解析 · 切换 · 渲染"
                                    Style="{StaticResource CaptionText}" Margin="0,1,0,0" />
                     </StackPanel>
                 </StackPanel>
 
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <!-- 功能下拉菜单：图谱解析 / 插补算法（与主区内容切换、工具栏显隐共用同一状态） -->
-                    <TextBlock Text="功能" Style="{StaticResource CaptionText}"
-                               VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <ComboBox Style="{StaticResource AppComboBox}" MinWidth="130" Margin="0,0,16,0"
-                              ItemsSource="{Binding FeatureOptions}"
-                              SelectedIndex="{Binding ActiveFeatureIndex, Mode=TwoWay}"
-                              ToolTip="切换主界面功能：图谱解析 / 插补算法" />
-                    <TextBlock Text="{Binding Version, StringFormat=构建 v{0}}"
-                               Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
-                </StackPanel>
+                <TextBlock Text="{Binding Version, StringFormat=构建 v{0}}"
+                           Style="{StaticResource CaptionText}" HorizontalAlignment="Right"
+                           VerticalAlignment="Center" />
             </Grid>
         </Border>
 
-        <!-- ========== 功能工具栏：仅在「图谱解析」页显示 ========== -->
+        <!-- ========== 功能工具栏：图谱解析专用（本入口只有图谱解析，常驻显示） ========== -->
         <Border Grid.Row="1" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1"
                 Background="{StaticResource SurfaceBrush}" Padding="16,9">
-            <Border.Style>
-                <Style TargetType="Border">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding ActiveFeatureIndex}" Value="1">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -115,21 +97,9 @@
             </Grid>
         </Border>
 
-        <!-- ========== 主区：按「功能」下拉菜单切换（0 图谱解析 / 1 插补算法） ========== -->
-        <Grid Grid.Row="2">
-
-            <!-- 页 1：图谱解析（原有功能，布局保持不变） -->
-            <Grid Margin="16,14,16,10">
-                <Grid.Style>
-                    <Style TargetType="Grid">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding ActiveFeatureIndex}" Value="1">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Grid.Style>
-                <Grid.ColumnDefinitions>
+        <!-- ========== 主区：图谱解析（布局与拆分前一致） ========== -->
+        <Grid Grid.Row="2" Margin="16,14,16,10">
+            <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="16" />
                 <ColumnDefinition Width="400" MinWidth="320" />
@@ -281,26 +251,6 @@
                         </TextBlock>
                     </Grid>
                 </Border>
-            </Grid>
-            </Grid>
-
-            <!-- 页 2：插补算法演示。
-                 显隐触发器必须挂在外层 Grid（DataContext = MainViewModel）：
-                 InterpolationView 自身设置了 DataContext={Binding Interpolation}，
-                 若把 Style 直接挂在它上面，{Binding ActiveFeatureIndex} 会在
-                 InterpolationViewModel 上找不到属性，触发器永不生效，页面一直 Collapsed。 -->
-            <Grid>
-                <Grid.Style>
-                    <Style TargetType="Grid">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding ActiveFeatureIndex}" Value="1">
-                                <Setter Property="Visibility" Value="Visible" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Grid.Style>
-                <views:InterpolationView DataContext="{Binding Interpolation}" Margin="0,14,0,10" />
             </Grid>
         </Grid>
 

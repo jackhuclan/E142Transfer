@@ -33,15 +33,22 @@ E142Transfer\  （仓库即项目名：多格式晶圆图工具箱）
 
 ## 2. `src/` 的分层与归属规则
 
-依赖方向严格单向：
+依赖方向严格单向。应用层已按功能拆成两个**互不引用**的独立入口，公共逻辑下沉到 `Shell`：
 
 ```
-WaferMapStudio.App ──► WaferMapStudio.Rendering ──► WaferMapStudio.Core ──► E142Transfer
-         │                                                ▲
-         └──► WaferMapStudio.ViewModel ───────────────────┘
-                          │
-                          └──► WaferMapStudio.Motion（硬件契约层 + Interpolation 插补算法库）
+WaferMapStudio.App（图谱解析入口）
+   ├─► WaferMapStudio.Rendering ─► WaferMapStudio.Core ─► E142Transfer
+   ├─► WaferMapStudio.ViewModel ─► WaferMapStudio.Core
+   │        └─► WaferMapStudio.Motion（硬件契约层 + Interpolation 插补算法库）
+   └─► WaferMapStudio.Shell ─► WaferMapStudio.ViewModel
+
+WaferMapStudio.InterpolationApp（插补算法入口）
+   ├─► WaferMapStudio.ViewModel ─► WaferMapStudio.Motion（Interpolation）
+   └─► WaferMapStudio.Shell ─► WaferMapStudio.ViewModel
 ```
+
+`Shell` 只提供跨入口共用、与具体功能无关的宿主能力（主题、文件对话框、Host 生命周期），
+不得引用任一入口，也不得承载图谱解析或插补的业务逻辑。
 
 | 项目 | 目标框架 | 职责 | 禁止 |
 |---|---|---|---|
@@ -50,7 +57,9 @@ WaferMapStudio.App ──► WaferMapStudio.Rendering ──► WaferMapStudio.C
 | `WaferMapStudio.Motion` | `net10.0` | 运动控制纯契约层（连接 / 轴 / PEG / IPC）+ 插补算法库（`Interpolation` 子命名空间：直线/圆弧/螺旋/样条插补、梯形与七段 S 曲线、前瞻拐角限速、三环 PID；类型命名须避开根层硬件类型，如 `FeedProfile` vs `MotionProfile`） | 引用任何 UI/Windows 类型；引用 App/ViewModel |
 | `WaferMapStudio.ViewModel` | `net10.0` | 文档/浏览器视图模型、加载与切换编排、解析信息与错误日志 | 引用 `WindowsBase`/WPF（须可跨平台单测）；弹文件对话框（走 `IFileDialogService`） |
 | `WaferMapStudio.Rendering` | `net10.0-windows` | 可复用 `WaferMapView` 控件：Canvas 绘制、Viewbox 自适应、按 pitch 等比格宽/格高、滚轮缩放/拖动平移、点选、图例浮层 | 引用 App 或 ViewModel；持有业务状态；自行推导网格几何 |
-| `WaferMapStudio.App` | `net10.0-windows` (WinExe) | WPF 主程序、Host+DI 组装、主窗口布局、文件对话框实现 | 承载可复用的领域逻辑（应下沉到 Core/ViewModel） |
+| `WaferMapStudio.Shell` | `net10.0-windows` | 跨入口共享模块：亮色主题 `Themes/Light.xaml`、`FileDialogService`、Host 生命周期 `StudioHost`、共享 DI `AddStudioShell` | 引用任一入口；承载图谱解析/插补业务逻辑 |
+| `WaferMapStudio.App` | `net10.0-windows` (WinExe) | **图谱解析入口**：Host+DI 组装、图谱解析主窗口、浏览器 VM 编排；复用 `Shell` 主题与文件对话框 | 引用 `InterpolationApp`；承载插补逻辑；承载可复用的领域逻辑（应下沉到 Core/ViewModel） |
+| `WaferMapStudio.InterpolationApp` | `net10.0-windows` (WinExe) | **插补算法入口**：独立 Host 装配、插补主窗口与 `InterpolationView`（轨迹绘制）、插补 VM 编排 | 引用 `App`（图谱解析入口）；引用 `Rendering`/`Core`；承载解析逻辑 |
 
 **归属判定顺序**（新代码放哪里）：
 1. 与文件格式/解析相关（新增 Reader、字段映射）→ `E142Transfer` 的 `Import/`；
@@ -58,8 +67,9 @@ WaferMapStudio.App ──► WaferMapStudio.Rendering ──► WaferMapStudio.C
 2.5 插补 / 时间律 / 伺服控制等运动控制算法 → `WaferMapStudio.Motion.Interpolation`；
 3. 与 WPF 视觉对象相关、可被其他上位机复用 → `WaferMapStudio.Rendering`；
 4. 只服务界面的状态编排 → `WaferMapStudio.ViewModel`（仅当必须依赖 WPF 类型时才允许留在 App）；
-5. 文件对话框等宿主能力 → 接口在 `ViewModel/Services`，实现放 `App/Services`；
-6. 只在验收/运维时运行 → `tools/`。
+5. 文件对话框、主题、Host 装配等跨入口共享的宿主能力 → 接口在 `ViewModel/Services`，实现放 `Shell`；
+6. 只服务单一入口的界面与 VM → 放对应入口（`App` = 图谱解析，`InterpolationApp` = 插补），不得放到另一个入口；
+7. 只在验收/运维时运行 → `tools/`。
 
 ---
 
@@ -108,7 +118,7 @@ WaferMapStudio.App ──► WaferMapStudio.Rendering ──► WaferMapStudio.C
 - `var` 仅在类型明显时使用；表达式体、switch 表达式优先；
 - XML 文档注释用中文，说明"为什么"而非重复"是什么"；
 - ViewModels 用 CommunityToolkit.Mvvm（`ObservableObject` + `[ObservableProperty]`）；
-- DI 注册集中在 `App/AppServices.cs`（单一事实来源）。
+- DI 注册集中在各入口的 `AppServices.cs`（图谱解析 / 插补各一份）+ `Shell/ShellServices.cs`（共享宿主能力），均为单一事实来源；
 
 ## 7. 开发流程：验证、提交与推送
 

@@ -1,0 +1,12 @@
+<Application x:Class="WaferMapStudio.InterpolationApp.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- 主题来自共享模块，两个入口共用同一份 Light.xaml -->
+                <ResourceDictionary Source="pack://application:,,,/WaferMapStudio.Shell;component/Themes/Light.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

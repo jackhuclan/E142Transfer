@@ -4,7 +4,8 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="Themes/Light.xaml" />
+                <!-- 主题来自共享模块，两个入口共用同一份 Light.xaml -->
+                <ResourceDictionary Source="pack://application:,,,/WaferMapStudio.Shell;component/Themes/Light.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

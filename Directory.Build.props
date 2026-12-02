@@ -8,7 +8,7 @@
   <PropertyGroup>
 
     <!-- 版本：语义化版本，同时作为 AssemblyVersion / FileVersion / NuGet 包版本 -->
-    <Version>0.3.2</Version>
+    <Version>0.4.0</Version>
 
     <!-- 作者与公司 -->
     <Authors>jackhuclan</Authors>
@@ -18,8 +18,8 @@
     <Product>E142Transfer</Product>
     <Description>
       SEMI E142 / G85 / SINF / CSV 多格式晶圆图工具箱：解析库（多格式 Reader →
-      中性模型 NeutralWaferMap、TransferMap 追溯）与 WaferMapStudio WPF 查看器
-      （加载 / 切换 / 渲染 / BinCode 配色 / 明细与日志）。
+      中性模型 NeutralWaferMap、TransferMap 追溯）与 WaferMapStudio 桌面应用
+      （图谱解析 / 插补算法两个独立入口；加载 / 切换 / 渲染 / BinCode 配色 / 明细与日志）。
     </Description>
 
     <!-- 项目地址 -->
