@@ -26,6 +26,7 @@
   </Folder>
 
   <Folder Name="/tests/">
+    <Project Path="tests/WaferMap.Tests/WaferMap.Tests.csproj" />
     <Project Path="tests/WaferMap.SelfTest/WaferMap.SelfTest.csproj" />
     <Project Path="tests/WaferMapStudio.Core.Tests/WaferMapStudio.Core.Tests.csproj" />
     <Project Path="tests/WaferMapStudio.Motion.Tests/WaferMapStudio.Motion.Tests.csproj" />
