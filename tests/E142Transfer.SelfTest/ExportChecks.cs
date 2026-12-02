@@ -1,5 +1,8 @@
+using E142Transfer.Import;
+using E142Transfer.Import.Abstractions;
 using E142Transfer.Import.Export;
 using E142Transfer.Import.Model;
+using E142Transfer.Import.Readers;
 
 /// <summary>图谱导出自检：格式注册表、两种格式写出、空图/无 bin/未知类别与统计一致性。</summary>
 public static class ExportChecks
@@ -11,13 +14,25 @@ public static class ExportChecks
         Directory.CreateDirectory(dir);
         try
         {
-            Check(WaferMapExportFormats.All.Count >= 2, "系统提供多种导出格式可选");
+            Check(WaferMapExportFormats.All.Count >= 8, "系统提供全部已支持图谱格式 + 统计报告");
+
+            // 每种图谱格式都有真实写出器，且扩展名与格式严格一致
+            foreach (var (key, ext) in new[]
+                     {
+                         ("E142", ".xml"), ("G85", ".xml"), ("Sinf", ".sinf"),
+                         ("Wm2", ".wm2"), ("CsvXyBin", ".csv"),
+                         ("Klarf", ".klarf"), ("TskDat", ".dat"),
+                     })
+            {
+                var w = WaferMapExportFormats.ByKey(key);
+                Check(w is not null && w.FileExtension == ext, $"{key} 写出器存在且扩展名为 {ext}");
+            }
 
             var data = SampleData();
             Check(data.TotalDies == data.Dies.Count, "bin 统计总数与明细行数一致");
             Check(data.ClassCounts().Values.Sum() == data.Dies.Count, "按类别汇总与明细一致");
 
-            var summaryWriter = WaferMapExportFormats.ByIndex(0)!;
+            var summaryWriter = WaferMapExportFormats.ByKey("BinSummaryCsv")!;
             var summaryPath = Path.Combine(dir, "summary.csv");
             summaryWriter.Write(data, summaryPath);
             var summary = File.ReadAllText(summaryPath);
@@ -27,12 +42,37 @@ public static class ExportChecks
                 "汇总数量与当前图谱一致（不取声明值）");
             Check(summary.Contains("class_Pass,2"), "按类别汇总 Pass=2");
 
-            var detailWriter = WaferMapExportFormats.ByIndex(1)!;
+            var detailWriter = WaferMapExportFormats.ByKey("CsvXyBin")!;
             var detailPath = Path.Combine(dir, "detail.csv");
             detailWriter.Write(data, detailPath);
             var lines = File.ReadAllLines(detailPath);
             Check(lines.Length == data.Dies.Count + 1, "明细 CSV 行数 = 当前 die 数 + 表头");
             Check(lines.Contains("0,0,A,Pass") && lines.Contains("2,0,B,Fail"), "明细反映当前坐标与 bin");
+
+            // 每种图谱格式写出后，必须能被自身 Reader 以非 0 置信度识别并读回相同数量的 die
+            foreach (var (key, reader) in new (string, IWaferMapReader)[]
+                     {
+                         ("Sinf", new SinfMapReader()),
+                         ("Wm2", new Wm2MapReader()),
+                         ("CsvXyBin", new XyBinCsvReader()),
+                         ("E142", new E142MapReader()),
+                         ("G85", new G85MapReader()),
+                         ("Klarf", new KlarfMapReader()),
+                         ("TskDat", new TskDatReader()),
+                     })
+            {
+                var writer = WaferMapExportFormats.ByKey(key)!;
+                var rtPath = Path.Combine(dir, "rt-" + key + writer.FileExtension);
+                writer.Write(data, rtPath);
+                using var fs = File.OpenRead(rtPath);
+                var head = new byte[Math.Min(2048, fs.Length)];
+                fs.ReadExactly(head);
+                var probe = new FormatProbe(writer.FileExtension, head);
+                Check(reader.DetectConfidence(probe) > 0, $"{key} 导出内容能被自身 Reader 识别");
+                var reread = reader.Read(rtPath);
+                var realDies = reread.Dies.Values.Count(d => d.Class != NeutralBinClass.Null);
+                Check(realDies == data.Dies.Count, $"{key} 读回的有效 die 数={data.Dies.Count}（当前图）");
+            }
 
             var empty = new WaferMapExportData
             {

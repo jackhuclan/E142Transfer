@@ -100,10 +100,10 @@
                 <StackPanel Grid.Column="4" Orientation="Vertical" Margin="18,0,0,0"
                             MinWidth="310" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal">
-                        <ComboBox Style="{StaticResource AppComboBox}" MinWidth="180" MaxWidth="230"
+                        <ComboBox Style="{StaticResource AppComboBox}" MinWidth="210" MaxWidth="270"
                                   ItemsSource="{Binding Browser.ExportFormats}"
                                   SelectedIndex="{Binding Browser.SelectedExportFormatIndex, Mode=TwoWay}"
-                                  ToolTip="选择导出格式（系统支持的图谱导出格式）" />
+                                  ToolTip="选择导出格式：内容与文件扩展名严格匹配所选格式（SINF→.sinf、WM2→.wm2、E142/G85→.xml、KLARF→.klarf、DAT→.dat）" />
                         <Button Content="导出当前图谱…" Command="{Binding Browser.ExportCommand}"
                                 Style="{StaticResource AccentButton}" Margin="8,0,0,0" />
                     </StackPanel>

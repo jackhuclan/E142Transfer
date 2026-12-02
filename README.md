@@ -24,7 +24,10 @@
   - 解析信息面板：格式、读取器、网格、**die 尺寸（宽 × 高 µm）**、**物理幅面（mm）**、有效 die / 良品 / 良率、类别分布、Substrate/Device；无步距的文件显示「—」而非伪造 0；
   - 「选中 die」栏三行完整信息：格位 + Bin + 类别 · 中心物理坐标（µm，相对网格原点）· die 宽高（µm）；
   - die 明细 DataGrid（虚拟化，含 物理X / 物理Y / die 尺寸 列）与解析/运行日志区；
-  - **导出当前图谱**：工具条选择格式（Bin 统计 CSV / CSV-XYBin 明细）后保存；
+  - **导出当前图谱**：工具条选择格式后保存，**内容与扩展名严格匹配所选格式**——
+    E142（.xml）/ G85（.xml）/ SINF（.sinf）/ WM2（.wm2）/ CSV-XYBin（.csv）/ KLARF（.klarf，二值 Pass/Fail）/ TSK DAT（.dat，三态），
+    另附 Bin 统计 CSV 报告；每种图谱格式都产出可被对应 Reader 读回的真实文件，
+    不是只改文件名后缀，也不固定用某一种默认格式（用户输入的错误后缀会被强制改成所选格式的后缀）。
     所有数量在导出时从**当前图中展示的 die 重新累计**（不取导入声明、缓存或固定配置），
     新增/删除/筛选/改过的 bin 同步反映；空图谱、无 bin、未知类别与导出失败均有明确提示。
 - **插补算法入口**（`WaferMapStudio.InterpolationApp`）：典型工业场景下拉框（CNC 高速铣削 / 贴片机取放 / 激光切割 / 晶圆检测线扫 / 点胶焊线，
@@ -115,4 +118,4 @@ MapData
 
 ## 版本
 
-单点维护于 [Directory.Build.props](./Directory.Build.props)（当前 0.5.0）。
+单点维护于 [Directory.Build.props](./Directory.Build.props)（当前 0.6.0）。

@@ -148,10 +148,9 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
                 return; // 用户取消，不改状态
             }
 
-            if (!Path.HasExtension(path))
-            {
-                path += writer.FileExtension;
-            }
+            // 关键：扩展名严格跟随所选格式，不接受用户输入的其它后缀（"不要仅改后缀"的反面约束）。
+            // 选 SINF 必为 .sinf、选 WM2 必为 .wm2，避免"内容是 SINF 却叫 .txt"。
+            path = Path.ChangeExtension(path, writer.FileExtension);
 
             // 关键：只从当前图中展示的 die 生成快照，绝不取导入快照/缓存/配置。
             var data = WaferMapExportDataFactory.FromVisual(doc.Visual);

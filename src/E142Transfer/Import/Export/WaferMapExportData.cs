@@ -38,8 +38,27 @@ public sealed class WaferMapExportData
     public required int Columns { get; init; }
     public required int Rows { get; init; }
 
+    /// <summary>批次号（SINF LOT / G85 LotId / E142 LotId）。当前图未提供时为空。</summary>
+    public string LotId { get; init; } = string.Empty;
+
+    /// <summary>die 步距（µm），用于 SINF XDIES/YDIES、G85 StepSize、KLARF DiePitch。</summary>
+    public double StepSizeX { get; init; }
+    public double StepSizeY { get; init; }
+
+    /// <summary>参考 die（0 基），用于 SINF REFPX/REFPY。</summary>
+    public (int X, int Y)? ReferenceDie { get; init; }
+
     /// <summary>当前图中实际存在的 die（不含 Null 空位）。</summary>
     public required IReadOnlyList<ExportDie> Dies { get; init; }
+
+    private IReadOnlyDictionary<(int X, int Y), ExportDie>? _dieByCell;
+
+    /// <summary>按格位索引当前 die，供各格式重建完整网格（含空位）时使用。</summary>
+    public IReadOnlyDictionary<(int X, int Y), ExportDie> DieByCell =>
+        _dieByCell ??= Dies.ToDictionary(d => (d.X, d.Y));
+
+    /// <summary>取指定格位的当前 die；空位返回 null。</summary>
+    public ExportDie? DieAt(int x, int y) => DieByCell.TryGetValue((x, y), out var die) ? die : null;
 
     /// <summary>按 bin 码重新累计的数量，与 <see cref="Dies"/> 同源。</summary>
     public required IReadOnlyList<ExportBinCount> BinCounts { get; init; }

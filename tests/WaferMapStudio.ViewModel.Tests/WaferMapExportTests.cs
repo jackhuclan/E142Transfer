@@ -40,9 +40,11 @@ public sealed class WaferMapExportTests : IDisposable
     {
         var browser = new WaferMapBrowserViewModel(new ExportDialog(null));
 
-        Assert.True(browser.ExportFormats.Count >= 2);
-        Assert.Contains("Bin 统计 CSV", browser.ExportFormats[0]);
-        Assert.Contains("CSV / XYBin 明细", browser.ExportFormats[1]);
+        // 全部 7 种已支持图谱格式 + 统计报告，均为真实写出器
+        Assert.Equal(WaferMapExportFormats.All.Count, browser.ExportFormats.Count);
+        Assert.True(browser.ExportFormats.Count >= 8);
+        foreach (var key in new[] { "E142", "G85", "Sinf", "Wm2", "CsvXyBin", "Klarf", "TskDat" })
+            Assert.NotNull(WaferMapExportFormats.ByKey(key));
     }
 
     [Fact]
@@ -60,6 +62,7 @@ public sealed class WaferMapExportTests : IDisposable
         var browser = new WaferMapBrowserViewModel(new ExportDialog(path))
         {
             SelectedDocument = doc,
+            SelectedExportFormatIndex = Index("BinSummaryCsv"), // 统计报告
         };
 
         browser.ExportCommand.Execute(null);
@@ -93,7 +96,7 @@ public sealed class WaferMapExportTests : IDisposable
         var browser = new WaferMapBrowserViewModel(new ExportDialog(path))
         {
             SelectedDocument = doc,
-            SelectedExportFormatIndex = 1, // CSV/XYBin 明细
+            SelectedExportFormatIndex = Index("CsvXyBin"), // CSV/XYBin 明细
         };
 
         // 图被改动：删一颗 A、剩下的 A 改成 D、新增一颗 E
@@ -121,6 +124,7 @@ public sealed class WaferMapExportTests : IDisposable
         var browser = new WaferMapBrowserViewModel(new ExportDialog(path))
         {
             SelectedDocument = doc,
+            SelectedExportFormatIndex = Index("BinSummaryCsv"),
         };
 
         browser.ExportCommand.Execute(null);
@@ -179,7 +183,103 @@ public sealed class WaferMapExportTests : IDisposable
         Assert.StartsWith("就绪", browser.ExportStatusText);
     }
 
+    // ---------------------------------------------------------------- 格式严格匹配
+
+    [Theory]
+    [InlineData("Sinf", ".sinf")]
+    [InlineData("Wm2", ".wm2")]
+    [InlineData("CsvXyBin", ".csv")]
+    [InlineData("E142", ".xml")]
+    [InlineData("G85", ".xml")]
+    [InlineData("Klarf", ".klarf")]
+    [InlineData("TskDat", ".dat")]
+    public void Export_ExtensionStrictlyFollowsSelectedFormat(string key, string expectedExt)
+    {
+        // 假对话框故意返回一个"错误后缀"的路径，验证导出会强制改成所选格式的后缀
+        var wrongPath = Path.Combine(_tempDir, "user-typed-name.txt");
+        var (doc, _) = CreateDocument(
+            new DieVisual(0, 0, "A", DieCategory.Pass, "A"),
+            new DieVisual(1, 0, "B", DieCategory.Fail, "B"));
+        var browser = new WaferMapBrowserViewModel(new ExportDialog(wrongPath))
+        {
+            SelectedDocument = doc,
+            SelectedExportFormatIndex = Index(key),
+        };
+
+        browser.ExportCommand.Execute(null);
+
+        var expected = Path.ChangeExtension(wrongPath, expectedExt);
+        Assert.True(File.Exists(expected), $"{key} 应写出 {expectedExt} 文件");
+        Assert.False(File.Exists(wrongPath), "不得保留用户输入的错误后缀");
+        Assert.Contains("已导出", browser.ExportStatusText);
+    }
+
+    [Theory]
+    [InlineData("Sinf")]
+    [InlineData("Wm2")]
+    [InlineData("CsvXyBin")]
+    [InlineData("E142")]
+    [InlineData("G85")]
+    [InlineData("Klarf")]
+    [InlineData("TskDat")]
+    public void Export_ContentMatchesFormatAndIsReadableByItsReader(string key)
+    {
+        // 当前图：2×2 网格，A=Pass×2、B=Fail×1，1 个空位
+        var (doc, _) = CreateDocument(
+            new DieVisual(0, 0, "A", DieCategory.Pass, "Good A"),
+            new DieVisual(1, 0, "A", DieCategory.Pass, "Good A"),
+            new DieVisual(0, 1, "B", DieCategory.Fail, "Reject B"));
+        var writer = WaferMapExportFormats.ByKey(key)!;
+        var path = Path.Combine(_tempDir, $"roundtrip-{key}{writer.FileExtension}");
+        var browser = new WaferMapBrowserViewModel(new ExportDialog(path))
+        {
+            SelectedDocument = doc,
+            SelectedExportFormatIndex = Index(key),
+        };
+
+        browser.ExportCommand.Execute(null);
+
+        Assert.True(File.Exists(path), $"{key} 未产出文件");
+        var probe = new FormatProbe(Path.GetExtension(path), ReadHead(path));
+        var reader = ReadersFor(key);
+        // 内容必须能被"本格式"的 Reader 以非 0 置信度识别
+        Assert.True(reader.DetectConfidence(probe) > 0,
+            $"{key} 导出的内容不能被自身 Reader 识别——不是真实 {key} 内容");
+        var map = reader.Read(path);
+        var realDies = map.Dies.Values.Count(d => d.Class != NeutralBinClass.Null);
+        Assert.True(realDies == 3, $"{key} 读回的有效 die 数应为 3，实际 {realDies}");
+    }
+
+    private static byte[] ReadHead(string path)
+    {
+        using var fs = File.OpenRead(path);
+        var head = new byte[Math.Min(2048, fs.Length)];
+        fs.ReadExactly(head);
+        return head;
+    }
+
+    private static IWaferMapReader ReadersFor(string key) => key switch
+    {
+        "Sinf" => new E142Transfer.Import.Readers.SinfMapReader(),
+        "Wm2" => new E142Transfer.Import.Readers.Wm2MapReader(),
+        "CsvXyBin" => new E142Transfer.Import.Readers.XyBinCsvReader(),
+        "E142" => new E142Transfer.Import.Readers.E142MapReader(),
+        "G85" => new E142Transfer.Import.Readers.G85MapReader(),
+        "Klarf" => new E142Transfer.Import.Readers.KlarfMapReader(),
+        "TskDat" => new E142Transfer.Import.Readers.TskDatReader(),
+        _ => throw new ArgumentOutOfRangeException(nameof(key)),
+    };
+
     // ---------------------------------------------------------------- helpers
+
+    private static int Index(string key)
+    {
+        var writer = WaferMapExportFormats.ByKey(key)
+            ?? throw new ArgumentOutOfRangeException(nameof(key));
+        for (var i = 0; i < WaferMapExportFormats.All.Count; i++)
+            if (ReferenceEquals(WaferMapExportFormats.All[i], writer)) return i;
+        throw new ArgumentOutOfRangeException(nameof(key));
+    }
 
     private static (WaferMapDocumentViewModel Doc, List<DieVisual> Grid) CreateDocument(
         params DieVisual[] dies)
