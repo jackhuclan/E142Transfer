@@ -73,6 +73,7 @@ public static class WaferMapExportDataFactory
             Dies = dies,
             BinCounts = binCounts,
             BinCategories = visual.BinCategories,
+            ColumnRuler = visual.ColumnRuler,
         };
     }
 

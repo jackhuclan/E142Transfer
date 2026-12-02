@@ -69,6 +69,12 @@ public sealed class WaferMapExportData
     /// </summary>
     public IReadOnlyList<NeutralBinCategory> BinCategories { get; init; } = [];
 
+    /// <summary>
+    /// 导入文件的列标尺（000 行）。导出时若列数未变则原样写回，
+    /// 避免无谓改动客户文件的 "+/|" 刻度。
+    /// </summary>
+    public string? ColumnRuler { get; init; }
+
     /// <summary>有效 die 数：以 bin 统计为准，天然等于明细行数。</summary>
     public int TotalDies => BinCounts.Sum(b => b.Count);
 

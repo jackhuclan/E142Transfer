@@ -113,8 +113,12 @@ public sealed class Wm2MapExportWriter : IWaferMapExportWriter
         writer.WriteLine();
 
         writer.WriteLine("[BinList]");
-        // 键 000 是列标尺（Reader 跳过 rowNo<=0），给出易读刻度。
-        writer.WriteLine($"000={new string('-', cols)}");
+        // 键 000 是列标尺（Reader 跳过 rowNo<=0）：优先还原导入文件的原始刻度，
+        // 源文件缺失或列数变化时按 wm2 惯例生成（每 5 列 '+'、每 10 列 '|'）。
+        var ruler = data.ColumnRuler is { Length: > 0 } original && original.Length == cols
+            ? original
+            : BuildRuler(cols);
+        writer.WriteLine($"000={ruler}");
         for (var r = 0; r < rows; r++)
         {
             var cells = new char[cols];
@@ -127,6 +131,18 @@ public sealed class Wm2MapExportWriter : IWaferMapExportWriter
             }
             writer.WriteLine($"{(r + 1):D3}={new string(cells)}");
         }
+    }
+
+    /// <summary>按 wm2 惯例生成列标尺：每 5 列 '+'、每 10 列 '|'，其余 '-'。</summary>
+    private static string BuildRuler(int columns)
+    {
+        var chars = new char[columns];
+        for (var i = 0; i < columns; i++)
+        {
+            var position = i + 1;
+            chars[i] = position % 10 == 0 ? '|' : position % 5 == 0 ? '+' : '-';
+        }
+        return new string(chars);
     }
 
     /// <summary>分配一个既不是空位标记、也未占用的单字符标记。</summary>

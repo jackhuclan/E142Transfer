@@ -93,6 +93,11 @@ public sealed class Wm2MapReader : IWaferMapReader
         foreach (var (key, value) in sections.GetValueOrDefault("Condition", []))
             map.SetMeta($"Condition.{key}", value);
 
+        // 000 是列标尺（Reader 不解析为数据行），原样留存供导出时还原，
+        // 避免导出把 "+/|" 刻度抹成纯横线、与客户文件不一致。
+        var columnRuler = Get(sections, "BinList", "000");
+        if (!string.IsNullOrEmpty(columnRuler)) map.SetMeta("BinList.000", columnRuler);
+
         var dataForm = Get(sections, "FileInfo", "DataForm");
         var dataClass = Get(sections, "FileInfo", "DataClass");
         if (dataClass is not null && !string.Equals(dataClass, "wm2", StringComparison.OrdinalIgnoreCase))

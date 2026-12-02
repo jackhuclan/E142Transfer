@@ -39,6 +39,12 @@ public sealed class WaferMapVisual
     /// </summary>
     public IReadOnlyList<NeutralBinCategory> BinCategories { get; init; } = [];
 
+    /// <summary>
+    /// 导入文件的列标尺（wm2 的 [BinList] 000 行，含 "+/|" 刻度）。
+    /// 导出时优先原样还原；未提供时由写出器按惯例生成。
+    /// </summary>
+    public string? ColumnRuler { get; init; }
+
     /// <summary>按类别计数（不含 Null 空位则查 <see cref="DieCategory.Null"/> 项）。</summary>
     public required IReadOnlyDictionary<DieCategory, int> CategoryCounts { get; init; }
 

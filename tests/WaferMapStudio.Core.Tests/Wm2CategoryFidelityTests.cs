@@ -96,6 +96,8 @@ public sealed class Wm2CategoryFidelityTests : IDisposable
         var expectedD = map.Dies.Values.Count(d => d.IsDie && d.BinCode == "D");
 
         Assert.Equal("5", Val("CategoryCount"));
+        // 000 列标尺必须与源文件逐字符一致（----+----| 刻度不得被抹平）。
+        Assert.Equal("000=----+---", lines.First(l => l.StartsWith("000=")));
         for (var i = 0; i < Categories.Length; i++)
         {
             Assert.Equal(Categories[i].Name, Val($"Category{i + 1}Name"));
@@ -207,6 +209,10 @@ public sealed class Wm2CategoryFidelityTests : IDisposable
         var lines = File.ReadAllLines(outPath);
         string Val(string key) => lines.First(
             l => l.StartsWith(key + "=", StringComparison.Ordinal))[(key.Length + 1)..];
+        var sourceRuler = File.ReadAllLines(real).First(l => l.StartsWith("000="));
+        var exportedRuler = lines.First(l => l.StartsWith("000="));
+        _output.WriteLine($"000 标尺: 源长度={sourceRuler.Length}, 导出长度={exportedRuler.Length}, 逐字符一致={sourceRuler == exportedRuler}");
+        Assert.Equal(sourceRuler, exportedRuler);
         for (var i = 0; i < 5; i++)
         {
             Assert.Equal($"Cat{i + 1}", Val($"Category{i + 1}Name"));
@@ -257,7 +263,11 @@ public sealed class Wm2CategoryFidelityTests : IDisposable
         }
         sb.AppendLine();
         sb.AppendLine("[BinList]");
-        sb.AppendLine($"000={new string('-', grid[0].Length)}");
+        // 与客户文件同款列标尺：每 5 列 '+'、每 10 列 '|'。
+        var ruler = new string(Enumerable.Range(1, grid[0].Length)
+            .Select(i => i % 10 == 0 ? '|' : i % 5 == 0 ? '+' : '-')
+            .ToArray());
+        sb.AppendLine($"000={ruler}");
         for (var i = 0; i < grid.Length; i++)
             sb.AppendLine($"{(i + 1):D3}={grid[i]}");
         File.WriteAllText(path, sb.ToString());

@@ -36,6 +36,7 @@ public static class WaferMapVisualMapper
                 Dies = [],
                 CategoryCounts = new Dictionary<DieCategory, int>(),
                 BinCategories = map.BinCategories,
+                ColumnRuler = ColumnRulerOf(map),
             };
         }
 
@@ -92,8 +93,12 @@ public static class WaferMapVisualMapper
             Dies = grid,
             CategoryCounts = counts,
             BinCategories = map.BinCategories,
+            ColumnRuler = ColumnRulerOf(map),
         };
     }
+
+    private static string? ColumnRulerOf(NeutralWaferMap map) =>
+        map.Metadata.TryGetValue("BinList.000", out var ruler) && ruler.Length > 0 ? ruler : null;
 
     private static DieCategory CategoryOf(NeutralDie die) => die.Class switch
     {
