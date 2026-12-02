@@ -36,9 +36,15 @@ public sealed class LegendItemView
 /// 放大后中键/右键拖动平移、左键点选 die。几何计算在
 /// <see cref="ViewportZoom"/>（Core，可单测），本类只负责把结果写进变换。
 ///
-/// 网格：列数/行数取数据本身的 <see cref="WaferMapVisual.Columns"/>/<see cref="WaferMapVisual.Rows"/>，
-/// 两轴格宽/格高由 <see cref="GridMetrics"/> 按 die 步距之比换算——X 与 Y 共用同一套
-/// 像素/µm 比例，因此非正方形 die 不会被画成正方形，圆形晶圆也不会被压成椭圆。
+/// 工具栏（控件自带，不依赖外部主题）：
+/// <list type="bullet">
+/// <item>放大 / 缩小 —— 作用于当前画布（以视口中心为锚点步进缩放）。</item>
+/// <item>矩形 / 圆形 —— 切换标注绘制模式，在图上拖拽绘制半透明描边标注图形。</item>
+/// <item>加载图谱 / 导出图谱 / 删除 —— 触发 <see cref="LoadRequested"/> /
+/// <see cref="ExportRequested"/> / <see cref="DeleteRequested"/> 路由事件，由宿主处理
+/// （控件保持无依赖、可复用；导出格式由 <see cref="ExportFormats"/> 供下拉框绑定）。</item>
+/// <item>标尺 —— 切换列/行刻度标尺（<see cref="ShowRuler"/>）的显示与隐藏。</item>
+/// </list>
 /// </summary>
 public partial class WaferMapView : UserControl
 {
@@ -47,6 +53,9 @@ public partial class WaferMapView : UserControl
     /// <summary>缩放上限：再大也难看清单 die，且会把栅格撑到极限，8 倍足够逐格核对。</summary>
     public const double MaxZoom = 8.0;
 
+    /// <summary>工具栏按钮步进缩放倍数（每点一下放大/缩小）。</summary>
+    private const double ZoomButtonStep = 1.4;
+
     private readonly Brush _accentBrush;
     private readonly ViewportZoom _zoom = new(minScale: 1.0, maxScale: MaxZoom);
 
@@ -54,6 +63,18 @@ public partial class WaferMapView : UserControl
 
     /// <summary>平移拖动起点（控件坐标，屏幕像素）；null 表示未在拖动。</summary>
     private Point? _panAnchor;
+
+    /// <summary>当前标注绘制模式；null 表示不在绘制模式。</summary>
+    private AnnotationShape? _activeShape;
+
+    /// <summary>标注拖拽起点（MapCanvas 内容坐标）；null 表示未在拖拽。</summary>
+    private Point? _annotationAnchor;
+
+    /// <summary>拖拽中的标注预览图形（未松手前实时跟随）。</summary>
+    private Shape? _annotationPreview;
+
+    /// <summary>最近一次 Rebuild 计算出的网格几何，供标尺/标注换算复用。</summary>
+    private GridMetrics _grid;
 
     public WaferMapView()
     {
@@ -68,6 +89,11 @@ public partial class WaferMapView : UserControl
         LostMouseCapture += OnLostMouseCapture;
         MapViewbox.SizeChanged += OnViewboxSizeChanged;
     }
+
+    /// <summary>标注绘制模式：矩形或圆形，null 表示不绘制。</summary>
+    private enum AnnotationShape { Rectangle, Ellipse }
+
+    // ========== 依赖属性 ==========
 
     /// <summary>
     /// 基准格宽（设备无关像素）。X 方向直接用它，Y 方向按 die pitch 比例换算
@@ -94,6 +120,22 @@ public partial class WaferMapView : UserControl
         nameof(SelectedDie), typeof(DieVisual), typeof(WaferMapView),
         new FrameworkPropertyMetadata(null,
             FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnSelectedDieChanged));
+
+    /// <summary>是否显示列/行刻度标尺。</summary>
+    public static readonly DependencyProperty ShowRulerProperty = DependencyProperty.Register(
+        nameof(ShowRuler), typeof(bool), typeof(WaferMapView),
+        new PropertyMetadata(false, OnShowRulerChanged));
+
+    /// <summary>导出格式下拉框的数据源（与 WaferMapExportFormats.DisplayNames 同源）。</summary>
+    public static readonly DependencyProperty ExportFormatsProperty = DependencyProperty.Register(
+        nameof(ExportFormats), typeof(IReadOnlyList<string>), typeof(WaferMapView),
+        new PropertyMetadata(Array.Empty<string>(), OnExportFormatsChanged));
+
+    /// <summary>当前所选导出格式索引（下拉框双向）。</summary>
+    public static readonly DependencyProperty SelectedExportFormatIndexProperty = DependencyProperty.Register(
+        nameof(SelectedExportFormatIndex), typeof(int), typeof(WaferMapView),
+        new FrameworkPropertyMetadata(0,
+            FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnSelectedExportFormatIndexChanged));
 
     public double CellSize
     {
@@ -128,16 +170,72 @@ public partial class WaferMapView : UserControl
         set => SetValue(SelectedDieProperty, value);
     }
 
+    /// <summary>是否显示列/行刻度标尺（工具栏「标尺」按钮切换）。</summary>
+    public bool ShowRuler
+    {
+        get => (bool)GetValue(ShowRulerProperty);
+        set => SetValue(ShowRulerProperty, value);
+    }
+
+    /// <summary>导出格式下拉框数据源。</summary>
+    public IReadOnlyList<string> ExportFormats
+    {
+        get => (IReadOnlyList<string>)GetValue(ExportFormatsProperty);
+        set => SetValue(ExportFormatsProperty, value);
+    }
+
+    /// <summary>当前所选导出格式索引（与宿主视图模型双向同步）。</summary>
+    public int SelectedExportFormatIndex
+    {
+        get => (int)GetValue(SelectedExportFormatIndexProperty);
+        set => SetValue(SelectedExportFormatIndexProperty, value);
+    }
+
     /// <summary>当前缩放倍数（1.0 = 适应视口）。</summary>
     public double Zoom => _zoom.Scale;
 
     private bool HasMap => Map is { Dies.Count: > 0 };
+
+    // ========== 路由事件（宿主级能力，控件只触发、不实现） ==========
+
+    /// <summary>请求加载图谱：由宿主弹出文件对话框并加载。</summary>
+    public static readonly RoutedEvent LoadRequestedEvent = EventManager.RegisterRoutedEvent(
+        nameof(LoadRequested), RoutingStrategy.Bubble, typeof(RoutedEventHandler), typeof(WaferMapView));
+
+    /// <summary>请求导出图谱：由宿主按 <see cref="SelectedExportFormatIndex"/> 导出当前图谱。</summary>
+    public static readonly RoutedEvent ExportRequestedEvent = EventManager.RegisterRoutedEvent(
+        nameof(ExportRequested), RoutingStrategy.Bubble, typeof(RoutedEventHandler), typeof(WaferMapView));
+
+    /// <summary>请求删除当前图谱：由宿主移除当前图谱。</summary>
+    public static readonly RoutedEvent DeleteRequestedEvent = EventManager.RegisterRoutedEvent(
+        nameof(DeleteRequested), RoutingStrategy.Bubble, typeof(RoutedEventHandler), typeof(WaferMapView));
+
+    public event RoutedEventHandler LoadRequested
+    {
+        add => AddHandler(LoadRequestedEvent, value);
+        remove => RemoveHandler(LoadRequestedEvent, value);
+    }
+
+    public event RoutedEventHandler ExportRequested
+    {
+        add => AddHandler(ExportRequestedEvent, value);
+        remove => RemoveHandler(ExportRequestedEvent, value);
+    }
+
+    public event RoutedEventHandler DeleteRequested
+    {
+        add => AddHandler(DeleteRequestedEvent, value);
+        remove => RemoveHandler(DeleteRequestedEvent, value);
+    }
+
+    // ========== DP 回调 ==========
 
     private static void OnMapChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var view = (WaferMapView)d;
         // 换一份数据就回到适应视口：上一份的缩放/平移对新的网格没有意义
         view.ResetZoom();
+        view.ClearAnnotations();
         view.Rebuild();
     }
 
@@ -146,6 +244,30 @@ public partial class WaferMapView : UserControl
 
     private static void OnShowLegendChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
         ((WaferMapView)d).UpdateLegendVisibility();
+
+    private static void OnShowRulerChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var view = (WaferMapView)d;
+        view.UpdateRulerVisibility();
+        // 标尺 DP 变化（外部绑定或按钮点击）同步按钮选中态，避免二者漂移
+        if (view.RulerToolButton.IsChecked != view.ShowRuler)
+        {
+            view.RulerToolButton.IsChecked = view.ShowRuler;
+        }
+    }
+
+    private static void OnExportFormatsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
+        ((WaferMapView)d).PopulateFormatCombo();
+
+    private static void OnSelectedExportFormatIndexChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var view = (WaferMapView)d;
+        // 下拉框 SelectionChanged 与 DP 变化双向同步，避免循环触发
+        if (view.FormatCombo is { } combo && combo.SelectedIndex != view.SelectedExportFormatIndex)
+        {
+            combo.SelectedIndex = view.SelectedExportFormatIndex;
+        }
+    }
 
     private static void OnSelectedDieChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
         ((WaferMapView)d).HighlightSelected((DieVisual?)e.NewValue);
@@ -173,18 +295,19 @@ public partial class WaferMapView : UserControl
             MapCanvas.Width = 0;
             MapCanvas.Height = 0;
             LegendHost.Visibility = Visibility.Collapsed;
+            RebuildRulers(0, 0, 0, 0);
             return;
         }
 
         // 两轴共用同一套换算：格宽/格高之比 = die 步距之比，晶圆轮廓才不会被压成椭圆
-        var grid = GridMetrics.Compute(map.Columns, map.Rows, map.StepSizeX, map.StepSizeY, CellSize);
+        _grid = GridMetrics.Compute(map.Columns, map.Rows, map.StepSizeX, map.StepSizeY, CellSize);
 
-        MapCanvas.Width = grid.Width;
-        MapCanvas.Height = grid.Height;
+        MapCanvas.Width = _grid.Width;
+        MapCanvas.Height = _grid.Height;
         MapCanvas.ClipToBounds = true;
 
-        var cellW = grid.CellWidth;
-        var cellH = grid.CellHeight;
+        var cellW = _grid.CellWidth;
+        var cellH = _grid.CellHeight;
         // die 间留缝隙便于区分相邻同色格（缝隙对称内缩）；极端窄格下不出现 0/负宽度
         var gapX = Math.Min(1.0, cellW * 0.25);
         var gapY = Math.Min(1.0, cellH * 0.25);
@@ -220,6 +343,7 @@ public partial class WaferMapView : UserControl
         MarkReferenceDie(map, cellW, cellH);
         RebuildLegend(map, palette);
         UpdateLegendVisibility();
+        RebuildRulers(map.Columns, map.Rows, cellW, cellH);
 
         if (SelectedDie is not null)
         {
@@ -263,6 +387,244 @@ public partial class WaferMapView : UserControl
             ? Visibility.Visible
             : Visibility.Collapsed;
 
+    private void UpdateRulerVisibility() =>
+        RulerHost.Visibility = ShowRuler && HasMap
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+    // ========== 标尺渲染 ==========
+
+    /// <summary>重建列/行刻度标尺（内容坐标，随 MapViewbox 一起缩放平移）。</summary>
+    private void RebuildRulers(int columns, int rows, double cellW, double cellH)
+    {
+        ColumnRuler.Children.Clear();
+        RowRuler.Children.Clear();
+
+        if (columns <= 0 || rows <= 0 || cellW <= 0 || cellH <= 0)
+        {
+            UpdateRulerVisibility();
+            return;
+        }
+
+        var rulerBrush = FrozenBrush("#64748B");
+        var textBrush = FrozenBrush("#64748B");
+        const double tick = 4;
+
+        // 列标尺：沿顶部，每个格子一条竖刻度 + 列号
+        for (var col = 0; col <= columns; col++)
+        {
+            var x = col * cellW;
+            var line = new Line
+            {
+                X1 = x, Y1 = 0, X2 = x, Y2 = tick,
+                Stroke = rulerBrush, StrokeThickness = 1, IsHitTestVisible = false,
+            };
+            ColumnRuler.Children.Add(line);
+
+            if (col < columns)
+            {
+                var label = new TextBlock
+                {
+                    Text = col.ToString(),
+                    FontSize = 9,
+                    Foreground = textBrush,
+                    IsHitTestVisible = false,
+                };
+                Canvas.SetLeft(label, x + cellW / 2 - 4);
+                Canvas.SetTop(label, tick + 1);
+                ColumnRuler.Children.Add(label);
+            }
+        }
+
+        // 行标尺：沿左侧，每个格子一条横刻度 + 行号
+        for (var row = 0; row <= rows; row++)
+        {
+            var y = row * cellH;
+            var line = new Line
+            {
+                X1 = 0, Y1 = y, X2 = tick, Y2 = y,
+                Stroke = rulerBrush, StrokeThickness = 1, IsHitTestVisible = false,
+            };
+            RowRuler.Children.Add(line);
+
+            if (row < rows)
+            {
+                var label = new TextBlock
+                {
+                    Text = row.ToString(),
+                    FontSize = 9,
+                    Foreground = textBrush,
+                    IsHitTestVisible = false,
+                };
+                Canvas.SetLeft(label, tick + 2);
+                Canvas.SetTop(label, y + cellH / 2 - 6);
+                RowRuler.Children.Add(label);
+            }
+        }
+
+        UpdateRulerVisibility();
+    }
+
+    // ========== 工具栏：缩放 ==========
+
+    private void OnZoomInClicked(object sender, RoutedEventArgs e) => StepZoom(ZoomButtonStep);
+
+    private void OnZoomOutClicked(object sender, RoutedEventArgs e) => StepZoom(1.0 / ZoomButtonStep);
+
+    /// <summary>以视口中心为锚点步进缩放（按钮缩放不依赖鼠标位置）。</summary>
+    private void StepZoom(double factor)
+    {
+        if (!HasMap)
+        {
+            return;
+        }
+
+        var cx = MapViewbox.ActualWidth / 2;
+        var cy = MapViewbox.ActualHeight / 2;
+        if (_zoom.ZoomTo(_zoom.Scale * factor, cx, cy, cx * 2, cy * 2))
+        {
+            ApplyZoom();
+        }
+    }
+
+    // ========== 工具栏：标注绘制（矩形/圆形） ==========
+
+    private void OnRectToolClicked(object sender, RoutedEventArgs e)
+    {
+        // ToggleButton 的 IsChecked 已由点击自动翻转，据此决定进入/退出矩形绘制模式
+        _activeShape = RectToolButton.IsChecked == true ? AnnotationShape.Rectangle : null;
+        SyncShapeButtons();
+    }
+
+    private void OnEllipseToolClicked(object sender, RoutedEventArgs e)
+    {
+        _activeShape = EllipseToolButton.IsChecked == true ? AnnotationShape.Ellipse : null;
+        SyncShapeButtons();
+    }
+
+    /// <summary>同步矩形/圆形按钮的选中态（保证互斥：只能有一个绘制模式处于激活）。</summary>
+    private void SyncShapeButtons()
+    {
+        RectToolButton.IsChecked = _activeShape == AnnotationShape.Rectangle;
+        EllipseToolButton.IsChecked = _activeShape == AnnotationShape.Ellipse;
+    }
+
+    /// <summary>清除所有已绘制的标注图形。</summary>
+    private void ClearAnnotations()
+    {
+        AnnotationLayer.Children.Clear();
+        _annotationPreview = null;
+    }
+
+    private void OnAnnotationMouseDown(MouseButtonEventArgs e)
+    {
+        if (_activeShape is null || !HasMap)
+        {
+            return;
+        }
+
+        _annotationAnchor = e.GetPosition(MapCanvas);
+        _annotationPreview = null;
+        _ = CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void OnAnnotationMouseMove(MouseEventArgs e)
+    {
+        if (_activeShape is null || _annotationAnchor is not { } anchor || !HasMap)
+        {
+            return;
+        }
+
+        var current = e.GetPosition(MapCanvas);
+        var left = Math.Min(anchor.X, current.X);
+        var top = Math.Min(anchor.Y, current.Y);
+        var width = Math.Abs(current.X - anchor.X);
+        var height = Math.Abs(current.Y - anchor.Y);
+
+        // 实时更新预览图形：复用同一个 Shape，避免拖拽过程反复增删元素
+        if (_annotationPreview is null)
+        {
+            _annotationPreview = CreateAnnotationShape(_activeShape.Value);
+            AnnotationLayer.Children.Add(_annotationPreview);
+        }
+
+        Canvas.SetLeft(_annotationPreview, left);
+        Canvas.SetTop(_annotationPreview, top);
+        _annotationPreview.Width = width;
+        _annotationPreview.Height = height;
+    }
+
+    private void OnAnnotationMouseUp(MouseButtonEventArgs e)
+    {
+        if (_annotationAnchor is null)
+        {
+            return;
+        }
+
+        _annotationAnchor = null;
+        _annotationPreview = null;
+        if (IsMouseCaptured)
+        {
+            ReleaseMouseCapture();
+        }
+        e.Handled = true;
+    }
+
+    private static Shape CreateAnnotationShape(AnnotationShape shape) => shape switch
+    {
+        AnnotationShape.Rectangle => new Rectangle
+        {
+            Stroke = new SolidColorBrush(Color.FromRgb(0x25, 0x63, 0xEB)),
+            StrokeThickness = 1.5,
+            StrokeDashArray = [4, 2],
+            Fill = new SolidColorBrush(Color.FromArgb(0x28, 0x25, 0x63, 0xEB)),
+            IsHitTestVisible = false,
+        },
+        AnnotationShape.Ellipse => new Ellipse
+        {
+            Stroke = new SolidColorBrush(Color.FromRgb(0x25, 0x63, 0xEB)),
+            StrokeThickness = 1.5,
+            StrokeDashArray = [4, 2],
+            Fill = new SolidColorBrush(Color.FromArgb(0x28, 0x25, 0x63, 0xEB)),
+            IsHitTestVisible = false,
+        },
+        _ => throw new ArgumentOutOfRangeException(nameof(shape)),
+    };
+
+    // ========== 工具栏：加载 / 格式 / 导出 / 删除 / 标尺 ==========
+
+    private void OnLoadClicked(object sender, RoutedEventArgs e) =>
+        RaiseEvent(new RoutedEventArgs(LoadRequestedEvent));
+
+    private void OnExportClicked(object sender, RoutedEventArgs e) =>
+        RaiseEvent(new RoutedEventArgs(ExportRequestedEvent));
+
+    private void OnDeleteClicked(object sender, RoutedEventArgs e) =>
+        RaiseEvent(new RoutedEventArgs(DeleteRequestedEvent));
+
+    private void OnRulerClicked(object sender, RoutedEventArgs e)
+    {
+        // ToggleButton 的 IsChecked 已自动翻转，据此设置标尺显示状态
+        ShowRuler = RulerToolButton.IsChecked == true;
+    }
+
+    private void OnFormatSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (FormatCombo.SelectedIndex >= 0)
+        {
+            SelectedExportFormatIndex = FormatCombo.SelectedIndex;
+        }
+    }
+
+    private void PopulateFormatCombo()
+    {
+        FormatCombo.ItemsSource = ExportFormats;
+        FormatCombo.SelectedIndex = ExportFormats.Count > 0
+            ? Math.Clamp(SelectedExportFormatIndex, 0, ExportFormats.Count - 1)
+            : -1;
+    }
+
     // ========== 缩放与平移 ==========
 
     private void OnMouseWheel(object sender, MouseWheelEventArgs e)
@@ -285,6 +647,13 @@ public partial class WaferMapView : UserControl
 
     private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
+        // 标注绘制模式优先：矩形/圆形模式下左键拖拽画标注，不点选 die
+        if (_activeShape is not null && e.ChangedButton == MouseButton.Left && HasMap)
+        {
+            OnAnnotationMouseDown(e);
+            return;
+        }
+
         if (_panAnchor is not null || !_zoom.IsZoomed || !HasMap)
         {
             return;
@@ -304,6 +673,12 @@ public partial class WaferMapView : UserControl
 
     private void OnMouseMove(object sender, MouseEventArgs e)
     {
+        if (_activeShape is not null && _annotationAnchor is not null)
+        {
+            OnAnnotationMouseMove(e);
+            return;
+        }
+
         if (_panAnchor is not { } anchor)
         {
             return;
@@ -322,6 +697,12 @@ public partial class WaferMapView : UserControl
 
     private void OnPreviewMouseUp(object sender, MouseButtonEventArgs e)
     {
+        if (_annotationAnchor is not null)
+        {
+            OnAnnotationMouseUp(e);
+            return;
+        }
+
         if (_panAnchor is null)
         {
             return;
@@ -336,7 +717,15 @@ public partial class WaferMapView : UserControl
         e.Handled = true;
     }
 
-    private void OnLostMouseCapture(object sender, MouseEventArgs e) => EndPan();
+    private void OnLostMouseCapture(object sender, MouseEventArgs e)
+    {
+        if (_annotationAnchor is not null)
+        {
+            _annotationAnchor = null;
+            _annotationPreview = null;
+        }
+        EndPan();
+    }
 
     private void EndPan()
     {
@@ -382,6 +771,12 @@ public partial class WaferMapView : UserControl
 
     private void OnMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        // 标注模式下不点选 die
+        if (_activeShape is not null)
+        {
+            return;
+        }
+
         if (e.OriginalSource is not Shape { Tag: DieVisual die })
         {
             return;

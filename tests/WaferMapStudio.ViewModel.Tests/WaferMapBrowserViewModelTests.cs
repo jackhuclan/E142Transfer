@@ -89,6 +89,29 @@ public sealed class WaferMapBrowserViewModelTests : IDisposable
     }
 
     [Fact]
+    public void LoadFile_MalformedXml_LogsErrorInsteadOfThrowing()
+    {
+        // 通过 G85 探测（含 FormatRevision/G85/<Device/NullBin 关键字）但 XML 未闭合，
+        // 会在 XDocument.Load 抛 XmlException。修复前该异常不在 catch 列表，会向上传播，
+        // 导致 SelectedDocument 不更新、图谱区空白且无日志；修复后应捕获并记录错误。
+        var path = Path.Combine(_tempDir, "broken.g85.xml");
+        File.WriteAllText(path,
+            "<?xml version=\"1.0\"?><Maps><Map FormatRevision=\"G85-1101\">" +
+            "<Device Rows=\"10\" Columns=\"10\" NullBin=\"0\" BinQuality=\"P\">" +
+            "<Bin BinCode=\"1\" BinCount=\"1\" /></Device></Map>");
+
+        var browser = new WaferMapBrowserViewModel(new StubDialog(null));
+
+        // 不抛异常（坏文件不能弄崩查看器）
+        browser.LoadFile(path);
+
+        Assert.Empty(browser.Documents);
+        Assert.Null(browser.SelectedDocument);
+        Assert.Equal("加载失败", browser.StatusText);
+        Assert.Contains(browser.Logs, l => l.Level == "ERROR" && l.Message.Contains("解析失败"));
+    }
+
+    [Fact]
     public void OpenFile_WithPickedPath_LoadsDocument()
     {
         var path = WriteCsv("picked.csv", "0,0,1,PASS");

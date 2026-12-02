@@ -190,14 +190,35 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
 
             OnPropertyChanged(nameof(CurrentBinSummary));
         }
-        catch (Exception ex) when (ex is IOException
-            or UnauthorizedAccessException
-            or ArgumentException
-            or NotSupportedException)
+        catch (Exception ex)
         {
+            // 与 LoadFile 同理：任何写盘异常都要有明确反馈，不允许静默失败。
             ExportStatusText = $"导出失败：{ex.Message}";
             AddLog("ERROR", $"导出失败（{writer.DisplayName}）：{ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// 删除当前加载的图谱（图谱视图工具栏「删除」按钮入口）。
+    /// 从文档列表移除并清空选中；无当前图谱时给出提示不阻断。
+    /// </summary>
+    [RelayCommand]
+    private void Delete()
+    {
+        if (SelectedDocument is not { } doc)
+        {
+            AddLog("WARN", "删除失败：尚未加载图谱");
+            StatusText = "就绪";
+            return;
+        }
+
+        var fileName = doc.FileName;
+        Documents.Remove(doc);
+        SelectedDocument = null;
+        SelectedDie = null;
+        StatusText = "就绪";
+        ExportStatusText = "就绪：选择导出格式后点击「导出当前图谱」。";
+        AddLog("INFO", $"已删除图谱 {fileName}");
     }
 
     /// <summary>弹出文件对话框并加载（工具栏「打开」按钮入口）。</summary>
@@ -244,12 +265,14 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
                 AddLog(issue.IsWarning ? "WARN" : "ERROR", $"{document.FileName}: [{issue.Code}] {issue.Message}");
             }
         }
-        catch (Exception ex) when (ex is IOException
-            or UnauthorizedAccessException
-            or InvalidOperationException
-            or FormatException
-            or WaferMap.Import.Detection.UnsupportedWaferMapFormatException)
-        {            AddLog("ERROR", $"解析失败：{Path.GetFileName(path)} · {ex.Message}");
+        catch (Exception ex)
+        {
+            // 查看器面对任何坏文件/解析异常都不能崩溃，也不允许静默失败：
+            // 一律记错误日志 + 置「加载失败」状态。此前 catch 只覆盖若干类型，
+            // 一旦 Reader 抛出 XmlException / KeyNotFoundException / IndexOutOfRange
+            // 等未列出的异常，会向上传播——SelectedDocument 不更新、图谱区空白，
+            // 且日志区没有任何提示，正是「加载后空白」的根因。
+            AddLog("ERROR", $"解析失败：{Path.GetFileName(path)} · {ex.Message}");
             StatusText = "加载失败";
         }
     }
