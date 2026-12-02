@@ -39,7 +39,7 @@
                     <!-- 空态提示 -->
                     <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
                                Foreground="{StaticResource TextMutedBrush}" FontSize="13"
-                               Text="通过菜单「文件 › 打开图谱…」或工具栏「打开」按钮加载一份晶圆图（支持 E142 / G85 / SINF / CSV）">
+                               Text="加载一份晶圆图（支持 E142 / G85 / SINF / CSV）">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
                                 <Setter Property="Visibility" Value="Collapsed" />
@@ -177,7 +177,7 @@
         </Grid>
 
         <!-- ========== 底部：解析与运行日志 ========== -->
-        <Border Grid.Row="3" Margin="16,0,16,14" Style="{StaticResource Card}" Padding="0"
+        <Border Grid.Row="1" Margin="16,0,16,14" Style="{StaticResource Card}" Padding="0"
                 Height="180">
             <Grid>
                 <Grid.RowDefinitions>
