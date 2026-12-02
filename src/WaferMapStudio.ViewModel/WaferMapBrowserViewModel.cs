@@ -15,16 +15,10 @@ namespace WaferMapStudio.ViewModel;
 public sealed partial class WaferMapBrowserViewModel : ObservableObject
 {
     private readonly IFileDialogService _fileDialog;
-    private readonly IExportFormatDialogService _exportFormatDialog;
 
-    public WaferMapBrowserViewModel(
-        IFileDialogService fileDialog,
-        IExportFormatDialogService? exportFormatDialog = null)
+    public WaferMapBrowserViewModel(IFileDialogService fileDialog)
     {
         _fileDialog = fileDialog;
-        // 未注入弹窗服务时（如单元测试）回退为「沿用当前选中格式、不弹窗」，
-        // 这样旧测试仍可预设 SelectedExportFormatIndex 直接导出。
-        _exportFormatDialog = exportFormatDialog ?? new CurrentSelectionExportFormatDialog(this);
     }
 
     /// <summary>已加载的文档列表（多文件并存，切换时无需重新解析）。</summary>
@@ -125,9 +119,12 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
         : "未加载图谱";
 
     /// <summary>
-    /// 按所选格式导出当前图谱。先弹出「导出格式选择」窗口让用户挑选格式，
-    /// 确认后再弹出保存对话框写盘；统计一律从当前展示的 die 重新累计，
-    /// 空图/无 bin/未知类别给出提示但不阻断，失败只记日志不崩溃。
+    /// 按工具栏「图谱格式」下拉框当前选中的格式导出当前图谱。
+    /// 格式严格取自 <see cref="SelectedExportFormatIndex"/>（与 FormatCombo 双向绑定），
+    /// 不再弹出二次格式选择窗口，保证导出结果与界面所选格式一致；
+    /// 未选择 / 越界 / 不受支持的格式给出明确提示，不生成任何文件。
+    /// 统计一律从当前展示的 die 重新累计，空图/无 bin/未知类别提示但不阻断，
+    /// 失败只记日志不崩溃。
     /// </summary>
     [RelayCommand]
     private void Export()
@@ -139,17 +136,19 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
             return;
         }
 
-        // 弹出格式选择窗口；用户取消则直接返回，不改任何状态。
-        var selectedIndex = _exportFormatDialog.PickExportFormat();
-        if (selectedIndex is not int index)
+        // 格式唯一来源 = 工具栏 FormatCombo 当前选中项（SelectedExportFormatIndex）。
+        var index = SelectedExportFormatIndex;
+        if (index < 0)
         {
+            ExportStatusText = "导出失败：尚未选择导出格式（请在工具栏「图谱格式」下拉框选择）。";
+            AddLog("ERROR", ExportStatusText);
             return;
         }
 
         var writer = WaferMapExportFormats.ByIndex(index);
         if (writer is null)
         {
-            ExportStatusText = "导出失败：未选择有效的导出格式。";
+            ExportStatusText = $"导出失败：所选导出格式无效或不受支持（索引 {index}）。";
             AddLog("ERROR", ExportStatusText);
             return;
         }
@@ -313,15 +312,5 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
         }
 
         return -1;
-    }
-
-    /// <summary>
-    /// 未注入弹窗服务时的回退实现：不弹窗，直接返回当前选中的导出格式索引。
-    /// 供单元测试等不需要真实 UI 的场景沿用「预设 SelectedExportFormatIndex」的旧用法。
-    /// </summary>
-    private sealed class CurrentSelectionExportFormatDialog(WaferMapBrowserViewModel owner)
-        : IExportFormatDialogService
-    {
-        public int? PickExportFormat() => owner.SelectedExportFormatIndex;
     }
 }

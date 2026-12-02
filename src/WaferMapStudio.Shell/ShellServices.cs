@@ -18,9 +18,6 @@ public static class ShellServices
         // 宿主能力：文件对话框（接口在 ViewModel 层，实现在 Shell 层）
         services.AddSingleton<IFileDialogService, FileDialogService>();
 
-        // 宿主能力：导出格式选择对话框（接口在 ViewModel 层，实现在 Shell 层）
-        services.AddSingleton<IExportFormatDialogService, ExportFormatDialogService>();
-
         return services;
     }
 }

@@ -479,9 +479,18 @@ public partial class WaferMapView : UserControl
             return;
         }
 
-        var cx = MapViewbox.ActualWidth / 2;
-        var cy = MapViewbox.ActualHeight / 2;
-        if (_zoom.ZoomTo(_zoom.Scale * factor, cx, cy, cx * 2, cy * 2))
+        // 视口尺寸未就绪（布局尚未完成 / 窗口被最小化到 0）时不做缩放，
+        // 否则会以 0 为锚点、0 为视口尺寸去计算偏移，产生错误变换。
+        var viewportW = MapViewbox.ActualWidth;
+        var viewportH = MapViewbox.ActualHeight;
+        if (viewportW <= 0 || viewportH <= 0)
+        {
+            return;
+        }
+
+        var cx = viewportW / 2;
+        var cy = viewportH / 2;
+        if (_zoom.ZoomTo(_zoom.Scale * factor, cx, cy, viewportW, viewportH))
         {
             ApplyZoom();
         }

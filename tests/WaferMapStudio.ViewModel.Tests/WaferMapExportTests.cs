@@ -150,6 +150,42 @@ public sealed class WaferMapExportTests : IDisposable
     }
 
     [Fact]
+    public void Export_NoFormatSelected_ShowsErrorAndDoesNotExport()
+    {
+        var (doc, _) = CreateDocument(new DieVisual(0, 0, "A", DieCategory.Pass, "A"));
+        var path = Path.Combine(_tempDir, "no-format.csv");
+        var browser = new WaferMapBrowserViewModel(new ExportDialog(path))
+        {
+            SelectedDocument = doc,
+            SelectedExportFormatIndex = -1, // 工具栏 FormatCombo 未选中任何格式
+        };
+
+        browser.ExportCommand.Execute(null);
+
+        Assert.False(File.Exists(path));
+        Assert.Contains("尚未选择导出格式", browser.ExportStatusText);
+        Assert.Contains(browser.Logs, l => l.Level == "ERROR" && l.Message.Contains("尚未选择导出格式"));
+    }
+
+    [Fact]
+    public void Export_IndexOutOfRange_ShowsErrorAndDoesNotExport()
+    {
+        var (doc, _) = CreateDocument(new DieVisual(0, 0, "A", DieCategory.Pass, "A"));
+        var path = Path.Combine(_tempDir, "out-of-range.csv");
+        var browser = new WaferMapBrowserViewModel(new ExportDialog(path))
+        {
+            SelectedDocument = doc,
+            SelectedExportFormatIndex = 999, // 越界索引，ByIndex 返回 null
+        };
+
+        browser.ExportCommand.Execute(null);
+
+        Assert.False(File.Exists(path));
+        Assert.Contains("无效或不受支持", browser.ExportStatusText);
+        Assert.Contains(browser.Logs, l => l.Level == "ERROR" && l.Message.Contains("无效或不受支持"));
+    }
+
+    [Fact]
     public void Export_WriteFailure_ReportsErrorWithoutCrashing()
     {
         var (doc, _) = CreateDocument(new DieVisual(0, 0, "A", DieCategory.Pass, "A"));
