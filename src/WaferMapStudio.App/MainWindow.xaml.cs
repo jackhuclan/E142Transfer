@@ -24,7 +24,7 @@ public partial class MainWindow : Window
     private void OnMapExportRequested(object sender, RoutedEventArgs e) =>
         ((MapParsingMainViewModel)DataContext).Browser.ExportCommand.Execute(null);
 
-    /// <summary>图谱视图工具栏「删除」→ 复用浏览器 VM 的删除命令。</summary>
-    private void OnMapDeleteRequested(object sender, RoutedEventArgs e) =>
-        ((MapParsingMainViewModel)DataContext).Browser.DeleteCommand.Execute(null);
+    /// <summary>图谱视图工具栏「翻转」→ 复用浏览器 VM 的翻转命令。</summary>
+    private void OnMapFlipRequested(object sender, RoutedEventArgs e) =>
+        ((MapParsingMainViewModel)DataContext).Browser.FlipCommand.Execute(null);
 }

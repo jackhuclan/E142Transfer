@@ -9,12 +9,14 @@
 
   工具栏（顶部一行，随控件自带、不依赖外部主题资源）：
     放大 / 缩小 —— 作用于当前画布（复用 ViewportZoom，以视口中心为锚点步进）；
-    矩形 / 圆形 —— 切换「标注绘制」模式，在画布上拖拽绘制半透明描边标注图形；
+    矩形 / 圆形 —— 点击即在图谱可视区中心新增一个对应标注图形（可点选、拖拽、删除）；
     加载图谱 —— 触发 LoadRequested 路由事件，由宿主弹出文件对话框并加载；
     图谱格式 —— 导入/导出格式下拉框（绑定 WaferMapExportFormats.DisplayNames）；
     导出图谱 —— 触发 ExportRequested 路由事件，按所选格式导出当前图谱；
-    删除 —— 触发 DeleteRequested 路由事件，由宿主移除当前图谱；
+    删除 —— 删除当前选中的标注图形（无选中时禁用）；
     标尺 —— 切换列/行刻度标尺的显示与隐藏。
+    翻转 —— 触发 FlipRequested 路由事件，按下方下拉框所选类型翻转整个图谱
+            （无反转 / 90° / 180° / 270° / 水平翻转 / 垂直翻转），由宿主调用 MapFlipTransformer。
 -->
 <UserControl x:Class="WaferMapStudio.Rendering.WaferMapView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -203,23 +205,21 @@
                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
                           StrokeThickness="1.4" />
                 </ToggleButton>
-                <!-- 标注图形：矩形 / 圆形（切换绘制模式） -->
-                <ToggleButton x:Name="RectToolButton" Style="{StaticResource MapToolToggle}"
-                        ToolTip="矩形标注（在图上拖拽绘制矩形）"
-                        Click="OnRectToolClicked">
+                <!-- 标注图形：矩形 / 圆形（点击即在图谱中心新增一个对应图形） -->
+                <Button Style="{StaticResource MapToolButton}" ToolTip="新增矩形标注（在图谱中心）"
+                        Click="OnAddRectClicked">
                     <Path Width="15" Height="15" Stretch="Uniform"
                           Data="M 2,3 L 13,3 L 13,13 L 2,13 Z"
-                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                           StrokeThickness="1.5" />
-                </ToggleButton>
-                <ToggleButton x:Name="EllipseToolButton" Style="{StaticResource MapToolToggle}"
-                        ToolTip="圆形标注（在图上拖拽绘制圆形）"
-                        Click="OnEllipseToolClicked">
+                </Button>
+                <Button Style="{StaticResource MapToolButton}" ToolTip="新增圆形标注（在图谱中心）"
+                        Click="OnAddEllipseClicked">
                     <Path Width="15" Height="15" Stretch="Uniform"
                           Data="M 7.5,2.5 A 5,5 0 1 1 7.5,12.5 A 5,5 0 1 1 7.5,2.5"
-                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                           StrokeThickness="1.5" />
-                </ToggleButton>
+                </Button>
 
                 <Separator Style="{StaticResource MapToolSeparator}" />
 
@@ -231,8 +231,9 @@
                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                           StrokeThickness="1.4" />
                 </Button>
-                <!-- 删除：作用于当前图谱 -->
-                <Button Style="{StaticResource MapToolButton}" ToolTip="删除当前图谱"
+                <!-- 删除：作用于当前选中的标注图形 -->
+                <Button x:Name="DeleteAnnotationButton" Style="{StaticResource MapToolButton}" ToolTip="删除选中的标注图形"
+                        IsEnabled="False"
                         Click="OnDeleteClicked">
                     <Path Width="15" Height="15" Stretch="Uniform"
                           Data="M 3,4 L 12,4 M 4.5,4 L 5,13 L 10,13 L 10.5,4 M 6.5,4 L 6.5,11 M 8.5,4 L 8.5,11 M 6,2 L 9,2"
@@ -250,6 +251,21 @@
                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                           StrokeThickness="1.5" />
                 </Button>
+
+                <Separator Style="{StaticResource MapToolSeparator}" />
+
+                <!-- 翻转：按右侧下拉框所选类型翻转整个图谱（由宿主调用 MapFlipTransformer） -->
+                <Button Style="{StaticResource MapToolButton}" ToolTip="翻转图谱（按右侧下拉框所选类型）"
+                        Click="OnFlipClicked">
+                    <Path Width="15" Height="15" Stretch="Uniform"
+                          Data="M 2,4 L 6,4 L 6,2 L 11,5 L 6,8 L 6,6 L 2,6 Z M 13,11 L 9,11 L 9,13 L 4,10 L 9,7 L 9,9 L 13,9 Z"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.4" StrokeLineJoin="Round" />
+                </Button>
+                <ComboBox x:Name="FlipCombo" Style="{StaticResource MapFormatCombo}"
+                          ToolTip="翻转类型"
+                          MinWidth="88"
+                          SelectionChanged="OnFlipSelectionChanged" />
 
             </StackPanel>
         </Border>
@@ -269,10 +285,6 @@
                     <Canvas x:Name="MapCanvas" />
                 </Viewbox>
             </Grid>
-
-            <!-- 标注图形叠加层：矩形/圆形标注叠加在图上，独立于 die 点选 -->
-            <Canvas x:Name="AnnotationLayer" Margin="10" Background="Transparent"
-                    IsHitTestVisible="False" />
 
             <!-- 列/行刻度标尺（ShowRuler 控制显示隐藏） -->
             <Grid x:Name="RulerHost" Margin="10" IsHitTestVisible="False" Visibility="Collapsed">

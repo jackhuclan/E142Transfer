@@ -32,9 +32,11 @@
                         CellSize="16" ShowLegend="True"
                         ExportFormats="{Binding Browser.ExportFormats}"
                         SelectedExportFormatIndex="{Binding Browser.SelectedExportFormatIndex, Mode=TwoWay}"
+                        FlipTypes="{Binding Browser.FlipTypes}"
+                        SelectedFlipTypeIndex="{Binding Browser.SelectedFlipTypeIndex, Mode=TwoWay}"
                         LoadRequested="OnMapLoadRequested"
                         ExportRequested="OnMapExportRequested"
-                        DeleteRequested="OnMapDeleteRequested" />
+                        FlipRequested="OnMapFlipRequested" />
 
                     <!-- 空态提示 -->
                     <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"

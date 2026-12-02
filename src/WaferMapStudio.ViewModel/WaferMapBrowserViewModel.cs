@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WaferMap.Import;
 using WaferMap.Export;
+using WaferMap.MapTransform;
 using WaferMapStudio.Core.Visuals;
 using WaferMapStudio.ViewModel.Services;
 
@@ -103,6 +104,23 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
 
     /// <summary>系统支持的导出格式（与注册表同源，界面下拉框按此顺序呈现）。</summary>
     public IReadOnlyList<string> ExportFormats => WaferMapExportFormats.DisplayNames;
+
+    /// <summary>
+    /// 翻转类型下拉框选项，索引与 <see cref="MapFlipType"/> 枚举值一一对应
+    /// （Normal / Degrees90 / Degrees180 / Degrees270 / FlipHorizontal / FlipVertical）。
+    /// </summary>
+    public static IReadOnlyList<string> FlipTypes { get; } =
+    [
+        "无反转",
+        "90° 旋转",
+        "180° 旋转",
+        "270° 旋转",
+        "水平翻转",
+        "垂直翻转",
+    ];
+
+    [ObservableProperty]
+    private int selectedFlipTypeIndex;
 
     [ObservableProperty]
     private int selectedExportFormatIndex;
@@ -218,6 +236,55 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
         StatusText = "就绪";
         ExportStatusText = "就绪：选择导出格式后点击「导出当前图谱」。";
         AddLog("INFO", $"已删除图谱 {fileName}");
+    }
+
+    /// <summary>
+    /// 翻转当前图谱（图谱视图工具栏「翻转」按钮入口）。
+    /// 按 <see cref="SelectedFlipTypeIndex"/> 对应的 <see cref="MapFlipType"/>，
+    /// 对当前文档的中性模型调用 <see cref="MapFlipTransformer.Flip"/> 得到新中性模型，
+    /// 再经 <see cref="WaferMapVisualMapper.Map"/> 生成新视觉模型，原位替换当前文档并刷新。
+    /// 「无反转」原样返回；无当前图谱时给出提示不阻断。
+    /// </summary>
+    [RelayCommand]
+    private void Flip()
+    {
+        if (SelectedDocument is not { } doc)
+        {
+            AddLog("WARN", "翻转失败：尚未加载图谱");
+            return;
+        }
+
+        var index = SelectedFlipTypeIndex;
+        if (index < 0 || index >= FlipTypes.Count)
+        {
+            AddLog("ERROR", $"翻转失败：所选翻转类型无效（索引 {index}）。");
+            return;
+        }
+
+        var flipType = (MapFlipType)index;
+        try
+        {
+            // 关键：从中性模型翻转（MapFlipTransformer 的输入契约），而非从视觉模型拼装，
+            // 保证 die 坐标、参考 die、Transfer 追溯、bin 定义等一并正确镜像/旋转。
+            var flippedMap = MapFlipTransformer.Flip(doc.Outcome.Map, flipType);
+            var flippedVisual = WaferMapVisualMapper.Map(flippedMap);
+
+            // 原位替换当前文档的视觉模型，保持 Outcome（含原始中性模型）不变，
+            // 便于「无反转」或再次翻转时始终以原始图谱为基准。
+            var newDoc = WaferMapDocumentViewModel.Create(doc.Outcome, flippedVisual, doc.Palette);
+            var idx = Documents.IndexOf(doc);
+            if (idx >= 0)
+            {
+                Documents[idx] = newDoc;
+            }
+
+            SelectedDocument = newDoc;
+            AddLog("INFO", $"已翻转图谱 {doc.FileName}（{FlipTypes[index]}）");
+        }
+        catch (Exception ex)
+        {
+            AddLog("ERROR", $"翻转失败（{FlipTypes[index]}）：{ex.Message}");
+        }
     }
 
     /// <summary>弹出文件对话框并加载（工具栏「打开」按钮入口）。</summary>
