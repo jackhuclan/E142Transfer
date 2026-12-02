@@ -1,5 +1,5 @@
 using System.Text;
-using E142Transfer.Import.Export;
+using E142Transfer.Export;
 using E142Transfer.Import.Model;
 using E142Transfer.Import.Readers;
 using WaferMapStudio.Core.Visuals;

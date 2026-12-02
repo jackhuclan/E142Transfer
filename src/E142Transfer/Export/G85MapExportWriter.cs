@@ -1,14 +1,13 @@
 using System.Globalization;
-using System.Text;
 using System.Xml.Linq;
 using E142Transfer.Import.Model;
 
-namespace E142Transfer.Import.Export;
+namespace E142Transfer.Export;
 
 /// <summary>
 /// SEMI G85-1101 真实写出器。
 ///
-/// 产出可被 <see cref="Readers.G85MapReader"/> 读回的 XML：
+/// 产出可被 <see cref="E142Transfer.Import.Readers.G85MapReader"/> 读回的 XML：
 /// Maps/Map/Device（Rows/Columns/BinType/NullBin/OriginLocation）+ Bin 定义表
 /// + Data/Row（空格分隔 bin token）。BinQuality 取自当前 die 类别（None=Marked Bin），
 /// BinCount 取自当前图实时统计。每个 bin 分配单字符 token，原始码写入 BinDescription。

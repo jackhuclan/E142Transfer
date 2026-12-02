@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:rendering="clr-namespace:WaferMapStudio.Rendering;assembly=WaferMapStudio.Rendering"
-        Title="WaferMap Studio · 晶圆图解析"
+        Title="{Binding Version, StringFormat=WaferMap Studio · 晶圆图解析 v{0}}"
         Width="1500" Height="900" MinWidth="1180" MinHeight="700"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource WindowBrush}"
@@ -16,103 +16,208 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- ========== 顶栏：产品标识 + 版本 ========== -->
-        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1"
-                Background="{StaticResource SurfaceBrush}" Padding="16,10">
-            <Grid>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="30" Height="30" CornerRadius="6" Background="{StaticResource AccentBrush}">
-                        <TextBlock Text="WM" FontSize="11" FontWeight="Bold" Foreground="White"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="WaferMap Studio · 晶圆图解析" Style="{StaticResource TitleText}" />
-                        <TextBlock Text="E142 · G85 · SINF · CSV／XYBin ／ 多格式解析 · 切换 · 渲染"
-                                   Style="{StaticResource CaptionText}" Margin="0,1,0,0" />
-                    </StackPanel>
-                </StackPanel>
+        <!-- ========== 菜单栏：文件 / 编辑 / 视图 / 合并 / 工具 / 插件 / 窗口 / 帮助 ========== -->
+        <Menu Grid.Row="0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+            <MenuItem Header="文件(_F)">
+                <MenuItem Header="新建图谱…" InputGestureText="Ctrl+N" />
+                <MenuItem Header="打开图谱…" InputGestureText="Ctrl+O"
+                          Command="{Binding Browser.OpenFileCommand}" />
+                <MenuItem Header="保存" InputGestureText="Ctrl+S" />
+                <MenuItem Header="另存为…" InputGestureText="Ctrl+Shift+S" />
+                <Separator Style="{StaticResource MenuSeparator}" />
+                <MenuItem Header="导出当前图谱…" InputGestureText="Ctrl+E"
+                          Command="{Binding Browser.ExportCommand}" />
+                <Separator Style="{StaticResource MenuSeparator}" />
+                <MenuItem Header="退出(_X)" InputGestureText="Alt+F4" />
+            </MenuItem>
+            <MenuItem Header="编辑(_E)">
+                <MenuItem Header="撤销" InputGestureText="Ctrl+Z" />
+                <MenuItem Header="重做" InputGestureText="Ctrl+Y" />
+                <Separator Style="{StaticResource MenuSeparator}" />
+                <MenuItem Header="复制" InputGestureText="Ctrl+C" />
+                <MenuItem Header="全选" InputGestureText="Ctrl+A" />
+            </MenuItem>
+            <MenuItem Header="视图(_V)">
+                <MenuItem Header="放大" InputGestureText="Ctrl++" />
+                <MenuItem Header="缩小" InputGestureText="Ctrl+-" />
+                <MenuItem Header="适应窗口" InputGestureText="Ctrl+0" />
+                <Separator Style="{StaticResource MenuSeparator}" />
+                <MenuItem Header="显示图例" IsCheckable="True" IsChecked="True" />
+                <MenuItem Header="显示网格" IsCheckable="True" IsChecked="False" />
+            </MenuItem>
+            <MenuItem Header="合并(_M)">
+                <MenuItem Header="合并图谱…" />
+                <MenuItem Header="叠加对比…" />
+                <MenuItem Header="差异视图…" />
+            </MenuItem>
+            <MenuItem Header="工具(_T)">
+                <MenuItem Header="bin 统计" />
+                <MenuItem Header="bin 重命名…" />
+                <MenuItem Header="良率分析…" />
+                <Separator Style="{StaticResource MenuSeparator}" />
+                <MenuItem Header="选项…" />
+            </MenuItem>
+            <MenuItem Header="插件(_P)">
+                <MenuItem Header="管理插件…" />
+                <MenuItem Header="加载插件…" />
+            </MenuItem>
+            <MenuItem Header="窗口(_W)">
+                <MenuItem Header="层叠" />
+                <MenuItem Header="平铺" />
+                <Separator Style="{StaticResource MenuSeparator}" />
+                <MenuItem Header="解析与运行日志" IsCheckable="True" IsChecked="True" />
+            </MenuItem>
+            <MenuItem Header="帮助(_H)">
+                <MenuItem Header="文档" />
+                <MenuItem Header="关于 WaferMap Studio…" />
+            </MenuItem>
+        </Menu>
 
-                <TextBlock Text="{Binding Version, StringFormat=构建 v{0}}"
-                           Style="{StaticResource CaptionText}" HorizontalAlignment="Right"
-                           VerticalAlignment="Center" />
-            </Grid>
-        </Border>
+        <!-- ========== 图标工具栏：文件 / 撤销重做 / 图谱操作 / 导航 / 调色工具 / 刷新 ========== -->
+        <ToolBarTray Grid.Row="1" Background="{StaticResource SurfaceBrush}" IsLocked="True">
+            <ToolBar BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+                <!-- 文件：新建 / 打开 / 保存 -->
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="新建图谱（Ctrl+N）">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 3,1 L 9,1 L 12,4 L 12,15 L 3,15 Z M 9,1 L 9,4 L 12,4"
+                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                </Button>
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="打开图谱（Ctrl+O）"
+                        Command="{Binding Browser.OpenFileCommand}">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 1.5,3 L 6.5,3 L 8,4.5 L 14.5,4.5 L 14.5,13 L 1.5,13 Z"
+                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                </Button>
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="保存（Ctrl+S）">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 2,1 L 11,1 L 14,4 L 14,15 L 2,15 Z M 11,1 L 11,4 L 14,4 M 4.5,15 L 4.5,9.5 L 11.5,9.5 L 11.5,15"
+                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                </Button>
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="导出图谱（Ctrl+E）"
+                        Command="{Binding Browser.ExportCommand}">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 8,13 L 8,4 M 4.5,7 L 8,3.5 L 11.5,7 M 3,13 L 3,15 L 13,15 L 13,13"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.7" />
+                </Button>
 
-        <!-- ========== 功能工具栏：图谱解析专用（本入口只有图谱解析，常驻显示） ========== -->
-        <Border Grid.Row="1" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1"
-                Background="{StaticResource SurfaceBrush}" Padding="16,9">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+                <Separator Style="{StaticResource ToolBarSeparator}" />
 
-                <Button Grid.Column="0" Content="选择文件…" Command="{Binding Browser.OpenFileCommand}"
-                        Style="{StaticResource AccentButton}" VerticalAlignment="Center" />
+                <!-- 撤销 / 重做 -->
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="撤销（Ctrl+Z）">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 8,3 L 3,8 L 8,13 M 3,8 L 13,8 A 5,5 0 0 1 13,15"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.8" />
+                </Button>
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="重做（Ctrl+Y）">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 8,3 L 13,8 L 8,13 M 13,8 L 3,8 A 5,5 0 0 0 3,15"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.8" />
+                </Button>
 
-                <TextBlock Grid.Column="1" Margin="14,0,10,0" VerticalAlignment="Center"
-                           Text="{Binding Browser.StatusText}" Style="{StaticResource MonoText}"
-                           TextTrimming="CharacterEllipsis" />
+                <Separator Style="{StaticResource ToolBarSeparator}" />
 
-                <TextBlock Grid.Column="2" Text="已加载" Style="{StaticResource CaptionText}"
-                           VerticalAlignment="Center" Margin="0,0,8,0" />
+                <!-- 图谱操作：属性 / 下移 / 左移 / 上移 / 缩放 / 合并 -->
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="图谱属性 / 设置">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 3,3 L 13,3 L 13,13 L 3,13 Z M 6,3 L 6,13 M 3,6 L 13,6"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.4" />
+                </Button>
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="向下移动">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 8,2 L 8,11 M 4,7.5 L 8,12 L 12,7.5"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.8" />
+                </Button>
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="向左移动">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 13,8 L 4,8 M 7.5,4 L 3,8 L 7.5,12"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.8" />
+                </Button>
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="向上移动">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 8,14 L 8,5 M 4,8.5 L 8,4 L 12,8.5"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.8" />
+                </Button>
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="缩放 / 放大">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 6.5,3 A 3.5,3.5 0 1 1 6.5,10 A 3.5,3.5 0 1 1 6.5,3 M 9.5,9.5 L 13,13"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.6" />
+                </Button>
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="合并 / 组合">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 3,8 L 13,8 M 8,3 L 8,13 M 3,3 L 5.5,5.5 L 3,8 M 13,3 L 10.5,5.5 L 13,8 M 3,13 L 5.5,10.5 L 3,8 M 13,13 L 10.5,10.5 L 13,8"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.5" />
+                </Button>
 
-                <!--
-                  下拉框特意用 ItemTemplate 而不是 DisplayMemberPath：
-                  选择框（未展开时显示的那一行）走 SelectionBoxItem + SelectionBoxItemTemplate，
-                  而 DisplayMemberPath 并不会生成 SelectionBoxItemTemplate，
-                  于是未展开时会退化成对象的 ToString()（显示成类型全名）。用 ItemTemplate 两条路径同源。
-                -->
-                <Grid Grid.Column="3" VerticalAlignment="Center">
-                    <ComboBox Style="{StaticResource AppComboBox}" MinWidth="220"
-                              ItemsSource="{Binding Browser.Documents}"
-                              SelectedItem="{Binding Browser.SelectedDocument, Mode=TwoWay}"
-                              ToolTip="{Binding Browser.SelectedDocument.SourcePath}">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
+                <Separator Style="{StaticResource ToolBarSeparator}" />
 
-                    <!-- 空列表占位：没有已加载文件时给出明确提示，而不是一个空框 -->
-                    <TextBlock Text="尚未加载文件" IsHitTestVisible="False" Margin="12,0,26,0"
-                               VerticalAlignment="Center"
-                               Foreground="{StaticResource TextMutedBrush}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Browser.Documents.Count}" Value="0">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </Grid>
+                <!-- 导航：前进 / 后退 / 添加 / 关联 -->
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="前进">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 2,8 L 7,8 L 11,4 L 11,12 L 7,8 M 8,8 L 13,8 L 13,5 L 13,11 L 13,8"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.5" />
+                </Button>
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="后退">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 14,8 L 9,8 L 5,4 L 5,12 L 9,8 M 8,8 L 3,8 L 3,5 L 3,11 L 3,8"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.5" />
+                </Button>
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="添加 / 新建节点">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 8,2 L 8,14 M 2,8 L 14,8"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.7" />
+                </Button>
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="关联 / 连线">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 3,13 L 13,3 M 4,13 L 12,13 L 13,4 L 13,12"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.6" />
+                </Button>
 
-                <!-- 导出：格式来自系统注册表，统计口径与当前图一致（见 Browser.CurrentBinSummary） -->
-                <StackPanel Grid.Column="4" Orientation="Vertical" Margin="18,0,0,0"
-                            MinWidth="310" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal">
-                        <ComboBox Style="{StaticResource AppComboBox}" MinWidth="210" MaxWidth="270"
-                                  ItemsSource="{Binding Browser.ExportFormats}"
-                                  SelectedIndex="{Binding Browser.SelectedExportFormatIndex, Mode=TwoWay}"
-                                  ToolTip="选择导出格式：内容与文件扩展名严格匹配所选格式（SINF→.sinf、WM2→.wm2、E142/G85→.xml、KLARF→.klarf、DAT→.dat）" />
-                        <Button Content="导出当前图谱…" Command="{Binding Browser.ExportCommand}"
-                                Style="{StaticResource AccentButton}" Margin="8,0,0,0" />
-                    </StackPanel>
-                    <TextBlock Text="{Binding Browser.ExportStatusText}" Style="{StaticResource CaptionText}"
-                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Browser.ExportStatusText}"
-                               Margin="0,3,0,0" />
-                </StackPanel>
-            </Grid>
-        </Border>
+                <Separator Style="{StaticResource ToolBarSeparator}" />
+
+                <!-- 调色 / 工具 -->
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="调色板">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 2,2 L 8,2 L 8,8 L 2,8 Z M 8,8 L 14,8 L 14,14 L 8,14 Z M 8,2 L 14,2 L 14,8 L 8,8 Z M 2,8 L 8,8 L 8,14 L 2,14 Z"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.3" />
+                </Button>
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="bin 配色">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 2,2 L 14,2 L 14,14 L 2,14 Z M 8,2 L 8,14 M 2,8 L 14,8"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.3" />
+                </Button>
+                <Button Style="{StaticResource ToolBarButton}" ToolTip="设置 / 选项">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 8,3 L 8,6.5 M 8,9.5 L 8,13 M 8,6.5 A 1.5,1.5 0 1 1 8,9.5 A 1.5,1.5 0 1 1 8,6.5"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.6" />
+                </Button>
+
+                <Separator Style="{StaticResource ToolBarSeparator}" />
+
+                <!-- 刷新 -->
+                <Button Style="{StaticResource ToolBarButtonAccent}" ToolTip="刷新">
+                    <Path Width="16" Height="16" Stretch="Uniform"
+                          Data="M 13,8 A 5,5 0 1 1 9,3 M 13,3 L 13,6 L 10,6"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.7" />
+                </Button>
+            </ToolBar>
+        </ToolBarTray>
 
         <!-- ========== 主区：图谱解析（布局与拆分前一致） ========== -->
         <Grid Grid.Row="2" Margin="16,14,16,10">
@@ -134,7 +239,7 @@
                     <!-- 空态提示 -->
                     <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
                                Foreground="{StaticResource TextMutedBrush}" FontSize="13"
-                               Text="点击「选择文件…」加载一份晶圆图（支持 E142 / G85 / SINF / CSV）">
+                               Text="通过菜单「文件 › 打开图谱…」或工具栏「打开」按钮加载一份晶圆图（支持 E142 / G85 / SINF / CSV）">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
                                 <Setter Property="Visibility" Value="Collapsed" />

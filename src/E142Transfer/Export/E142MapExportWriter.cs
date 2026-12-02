@@ -4,12 +4,12 @@ using System.Xml.Linq;
 using E142Transfer.Import.Model;
 using E142Transfer.Models;
 
-namespace E142Transfer.Import.Export;
+namespace E142Transfer.Export;
 
 /// <summary>
 /// SEMI E142 真实写出器。
 ///
-/// 产出可被 <see cref="Readers.E142MapReader"/> 读回的 MapData XML：
+/// 产出可被 <see cref="E142Transfer.Import.Readers.E142MapReader"/> 读回的 MapData XML：
 /// Layouts/Dimension + Substrates + SubstrateMap/Overlay/BinCodeMap，
 /// BinCodeMap 以 Ascii/TwoDArray 逐行字符写网格，NullBin 表示空位，
 /// BinDefinition 的 BinQuality 取自当前 die 类别、BinCount 取自当前图实时统计。

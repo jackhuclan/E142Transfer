@@ -2,12 +2,12 @@ using System.Globalization;
 using System.Text;
 using E142Transfer.Import.Model;
 
-namespace E142Transfer.Import.Export;
+namespace E142Transfer.Export;
 
 /// <summary>
 /// KLARF（KLA Result File）真实写出器。
 ///
-/// KLARF 本质是缺陷清单而非 die bin 图：<see cref="Readers.KlarfMapReader"/> 把
+/// KLARF 本质是缺陷清单而非 die bin 图：<see cref="E142Transfer.Import.Readers.KlarfMapReader"/> 把
 /// SampleDieMap 的格位判为 Pass、出现在 DefectList 的 die 判为 Fail。因此本写出器
 /// 将当前有效 die 全部写入 SampleDieMap，把非 Pass 的 die 各写一条缺陷记录；
 /// 读回后 die 总数与非 Pass 数均与当前图一致。

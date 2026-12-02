@@ -2,7 +2,7 @@ using System.Globalization;
 using E142Transfer.Import.Abstractions;
 using E142Transfer.Import.Model;
 
-namespace E142Transfer.Import.Writers;
+namespace E142Transfer.Export;
 
 /// <summary>把中性 map 写回 x,y,bin CSV，便于与其他工具交换或做回归测试。</summary>
 public sealed class CsvXyBinWriter : IWaferMapWriter

@@ -2,10 +2,10 @@ using System.Globalization;
 using System.Text;
 using E142Transfer.Import.Model;
 
-namespace E142Transfer.Import.Export;
+namespace E142Transfer.Export;
 
 /// <summary>
-/// TSK（Tokyo Seimitsu）探针台 .DAT 真实写出器，与 <see cref="Readers.TskDatReader"/> 对称。
+/// TSK（Tokyo Seimitsu）探针台 .DAT 真实写出器，与 <see cref="E142Transfer.Import.Readers.TskDatReader"/> 对称。
 ///
 /// 构造 230 字节头（签名 OP / 产品号 / die 尺寸 / flat 角度 / 行列数 / 晶圆批次号 /
 /// 时间戳 / 总·良·不良计数）+ 1 条特殊记录 + Rows×Columns 条 6 字节网格记录。

@@ -1,9 +1,9 @@
-namespace E142Transfer.Import.Export;
+namespace E142Transfer.Export;
 
 /// <summary>
 /// 图谱导出适配器。系统支持的导出格式由此接口的实现集合决定
 /// （见 <see cref="WaferMapExportFormats"/>），界面只呈现已注册的格式。
-/// 与 <see cref="Import.Abstractions.IWaferMapWriter"/> 不同：导出源是
+/// 与 <see cref="E142Transfer.Import.Abstractions.IWaferMapWriter"/> 不同：导出源是
 /// 「当前图中展示的 die」快照，而非导入时的中性模型。
 /// </summary>
 public interface IWaferMapExportWriter

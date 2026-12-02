@@ -1,6 +1,6 @@
 using E142Transfer.Import.Model;
 
-namespace E142Transfer.Import.Export;
+namespace E142Transfer.Export;
 
 /// <summary>
 /// 各图谱格式写出器共享的网格/文本辅助。

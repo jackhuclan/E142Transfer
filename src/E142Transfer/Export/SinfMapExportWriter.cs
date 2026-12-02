@@ -2,12 +2,12 @@ using System.Globalization;
 using System.Text;
 using E142Transfer.Import.Model;
 
-namespace E142Transfer.Import.Export;
+namespace E142Transfer.Export;
 
 /// <summary>
 /// SINF（Simplified Integrator Nested Format）真实写出器。
 ///
-/// 产出可被 <see cref="Readers.SinfMapReader"/> 读回的标准文本：
+/// 产出可被 <see cref="E142Transfer.Import.Readers.SinfMapReader"/> 读回的标准文本：
 /// DEVICE/LOT/WAFER/FNLOC/ROWCT/COLCT/BCEQU/REFPX/REFPY/DIECT/XDIES/YDIES/COMMENT
 /// + 逐行 RowData token 网格。良品 bin 通过 BCEQU 声明（Reader 据此判 Pass）；
 /// 空位用 __。每个 bin 分配唯一 hex token（从 0x10 起，避开默认 01），

@@ -2,12 +2,12 @@ using System.Globalization;
 using System.Text;
 using E142Transfer.Import.Model;
 
-namespace E142Transfer.Import.Export;
+namespace E142Transfer.Export;
 
 /// <summary>
 /// 天通 Bump Bonder .wm2 真实写出器。
 ///
-/// 产出可被 <see cref="Readers.Wm2MapReader"/> 读回的 INI 四段文本：
+/// 产出可被 <see cref="E142Transfer.Import.Readers.Wm2MapReader"/> 读回的 INI 四段文本：
 /// [FileInfo]/[Process]/[Condition]/[BinList]。
 ///
 /// 分类保真约定：导入文件若声明了 Category1..CategoryN，则其名称、标记与顺序

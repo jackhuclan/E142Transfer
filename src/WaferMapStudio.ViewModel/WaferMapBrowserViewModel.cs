@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using E142Transfer.Import;
-using E142Transfer.Import.Export;
+using E142Transfer.Export;
 using WaferMapStudio.Core.Visuals;
 using WaferMapStudio.ViewModel.Services;
 
@@ -15,10 +15,16 @@ namespace WaferMapStudio.ViewModel;
 public sealed partial class WaferMapBrowserViewModel : ObservableObject
 {
     private readonly IFileDialogService _fileDialog;
+    private readonly IExportFormatDialogService _exportFormatDialog;
 
-    public WaferMapBrowserViewModel(IFileDialogService fileDialog)
+    public WaferMapBrowserViewModel(
+        IFileDialogService fileDialog,
+        IExportFormatDialogService? exportFormatDialog = null)
     {
         _fileDialog = fileDialog;
+        // 未注入弹窗服务时（如单元测试）回退为「沿用当前选中格式、不弹窗」，
+        // 这样旧测试仍可预设 SelectedExportFormatIndex 直接导出。
+        _exportFormatDialog = exportFormatDialog ?? new CurrentSelectionExportFormatDialog(this);
     }
 
     /// <summary>已加载的文档列表（多文件并存，切换时无需重新解析）。</summary>
@@ -119,7 +125,8 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
         : "未加载图谱";
 
     /// <summary>
-    /// 按所选格式导出当前图谱。统计一律从当前展示的 die 重新累计，
+    /// 按所选格式导出当前图谱。先弹出「导出格式选择」窗口让用户挑选格式，
+    /// 确认后再弹出保存对话框写盘；统计一律从当前展示的 die 重新累计，
     /// 空图/无 bin/未知类别给出提示但不阻断，失败只记日志不崩溃。
     /// </summary>
     [RelayCommand]
@@ -132,7 +139,14 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
             return;
         }
 
-        var writer = WaferMapExportFormats.ByIndex(SelectedExportFormatIndex);
+        // 弹出格式选择窗口；用户取消则直接返回，不改任何状态。
+        var selectedIndex = _exportFormatDialog.PickExportFormat();
+        if (selectedIndex is not int index)
+        {
+            return;
+        }
+
+        var writer = WaferMapExportFormats.ByIndex(index);
         if (writer is null)
         {
             ExportStatusText = "导出失败：未选择有效的导出格式。";
@@ -276,5 +290,15 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
         }
 
         return -1;
+    }
+
+    /// <summary>
+    /// 未注入弹窗服务时的回退实现：不弹窗，直接返回当前选中的导出格式索引。
+    /// 供单元测试等不需要真实 UI 的场景沿用「预设 SelectedExportFormatIndex」的旧用法。
+    /// </summary>
+    private sealed class CurrentSelectionExportFormatDialog(WaferMapBrowserViewModel owner)
+        : IExportFormatDialogService
+    {
+        public int? PickExportFormat() => owner.SelectedExportFormatIndex;
     }
 }

@@ -1,6 +1,6 @@
 using E142Transfer.Import.Abstractions;
 
-namespace E142Transfer.Import.Export;
+namespace E142Transfer.Export;
 
 /// <summary>
 /// 系统支持的图谱导出格式注册表（单一事实来源）。界面格式下拉由此生成，

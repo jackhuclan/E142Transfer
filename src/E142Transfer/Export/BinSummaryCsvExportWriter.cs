@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace E142Transfer.Import.Export;
+namespace E142Transfer.Export;
 
 /// <summary>
 /// 按 bin 码汇总当前图谱的统计 CSV：每个不同 bin 一行数量 + 汇总区。

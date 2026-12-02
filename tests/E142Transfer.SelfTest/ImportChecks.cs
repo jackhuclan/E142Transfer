@@ -5,7 +5,7 @@ using E142Transfer.Import.Abstractions;
 using E142Transfer.Import.Detection;
 using E142Transfer.Import.Model;
 using E142Transfer.Import.Readers;
-using E142Transfer.Import.Writers;
+using E142Transfer.Export;
 using E142Transfer.Models;
 
 /// <summary>多格式导入适配器的端到端自检：识别 → 读取 → 中性模型 → 投影 → 写回。</summary>

@@ -1,6 +1,6 @@
 using E142Transfer.Import.Model;
 
-namespace E142Transfer.Import.Export;
+namespace E142Transfer.Export;
 
 /// <summary>
 /// 导出明细中的单个 die。坐标与 bin 均取自「当前图中展示的 die」，

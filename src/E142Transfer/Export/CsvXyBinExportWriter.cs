@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace E142Transfer.Import.Export;
+namespace E142Transfer.Export;
 
 /// <summary>把当前图谱的 die 明细写成 x,y,bin,class CSV，保持可再导入的交换格式。</summary>
 public sealed class CsvXyBinExportWriter : IWaferMapExportWriter
