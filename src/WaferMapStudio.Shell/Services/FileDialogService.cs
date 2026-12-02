@@ -30,4 +30,20 @@ public sealed class FileDialogService : IFileDialogService
 
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
+
+    /// <summary>导出用的保存对话框；格式过滤串由所选 Writer 提供。</summary>
+    public string? PickExportFile(string title, string filter, string defaultExtension)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = title,
+            Filter = filter,
+            DefaultExt = defaultExtension.TrimStart('.'),
+            AddExtension = true,
+            OverwritePrompt = true,
+            CheckPathExists = true,
+        };
+
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
 }

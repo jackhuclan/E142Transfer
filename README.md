@@ -24,6 +24,9 @@
   - 解析信息面板：格式、读取器、网格、**die 尺寸（宽 × 高 µm）**、**物理幅面（mm）**、有效 die / 良品 / 良率、类别分布、Substrate/Device；无步距的文件显示「—」而非伪造 0；
   - 「选中 die」栏三行完整信息：格位 + Bin + 类别 · 中心物理坐标（µm，相对网格原点）· die 宽高（µm）；
   - die 明细 DataGrid（虚拟化，含 物理X / 物理Y / die 尺寸 列）与解析/运行日志区；
+  - **导出当前图谱**：工具条选择格式（Bin 统计 CSV / CSV-XYBin 明细）后保存；
+    所有数量在导出时从**当前图中展示的 die 重新累计**（不取导入声明、缓存或固定配置），
+    新增/删除/筛选/改过的 bin 同步反映；空图谱、无 bin、未知类别与导出失败均有明确提示。
 - **插补算法入口**（`WaferMapStudio.InterpolationApp`）：典型工业场景下拉框（CNC 高速铣削 / 贴片机取放 / 激光切割 / 晶圆检测线扫 / 点胶焊线，
   选择后自动套用整套参数并立即执行插补）、预设轨迹与 F/A/J、插补周期、弦高误差、前瞻段数参数输入，
   展示分段限速表、插补指令采样明细、轨迹预览（起点/终点标记）与三环 PID 闭环跟随误差统计；
@@ -40,7 +43,7 @@
 
 ```bash
 dotnet build E142Transfer.slnx -c Release          # 0 警告 0 错误
-dotnet test E142Transfer.slnx                       # xunit（5 个测试工程，122 项）
+dotnet test E142Transfer.slnx                       # xunit（5 个测试工程，134 项）
 dotnet run --project tests/E142Transfer.SelfTest    # 解析库自检（全部 OK）
 dotnet run --project src/WaferMapStudio.App                 # 启动「图谱解析」入口
 dotnet run --project src/WaferMapStudio.InterpolationApp    # 启动「插补算法」入口
@@ -52,8 +55,8 @@ dotnet run --project tools/E142Transfer.RealSampleCheck -- <wafer-map 文件路�
 ## 目录
 
 ```
-src/E142Transfer/                 解析库（Reader/Writer → NeutralWaferMap）
-src/WaferMapStudio.Core/          视觉契约 + 映射器 + BinCode 调色板
+src/E142Transfer/                 解析库（Reader/Writer → NeutralWaferMap；Import/Export 导出适配器）
+src/WaferMapStudio.Core/          视觉契约 + 映射器 + BinCode 调色板 + 当前图谱导出统计映射器
 src/WaferMapStudio.Motion/        运动控制契约层 + 插补算法库（Interpolation）
 src/WaferMapStudio.ViewModel/     浏览器/文档 VM、插补演示 VM、IFileDialogService 接口
 src/WaferMapStudio.Rendering/     WaferMapView 可复用控件
@@ -112,4 +115,4 @@ MapData
 
 ## 版本
 
-单点维护于 [Directory.Build.props](./Directory.Build.props)（当前 0.4.0）。
+单点维护于 [Directory.Build.props](./Directory.Build.props)（当前 0.5.0）。

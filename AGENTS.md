@@ -52,8 +52,8 @@ WaferMapStudio.InterpolationApp（插补算法入口）
 
 | 项目 | 目标框架 | 职责 | 禁止 |
 |---|---|---|---|
-| `E142Transfer` | `net10.0` | 解析库：E142/G85/SINF/CSV Reader → 中性模型 `NeutralWaferMap`、TransferMap 解析/生成、坐标归一化 | 引用任何 UI/Windows 类型 |
-| `WaferMapStudio.Core` | `net10.0` | 视觉契约（`DieVisual`/`WaferMapVisual`）、`NeutralWaferMap → 视觉模型` 映射器、BinCode→颜色调色板与图例、视口缩放/平移几何（`Interaction/ViewportZoom`）、按 die 步距等比的网格几何（`Visuals/GridMetrics`） | 引用任何 UI/Windows 类型 |
+| `E142Transfer` | `net10.0` | 解析库：E142/G85/SINF/CSV Reader → 中性模型 `NeutralWaferMap`、TransferMap 解析/生成、坐标归一化；`Import/Export` 导出格式 Writer 与注册表 | 引用任何 UI/Windows 类型 |
+| `WaferMapStudio.Core` | `net10.0` | 视觉契约（`DieVisual`/`WaferMapVisual`）、`NeutralWaferMap → 视觉模型` 映射器、当前图中 die → 导出统计的映射器（`Visuals/WaferMapExportDataFactory`）、BinCode→颜色调色板与图例、视口缩放/平移几何（`Interaction/ViewportZoom`）、按 die 步距等比的网格几何（`Visuals/GridMetrics`） | 引用任何 UI/Windows 类型 |
 | `WaferMapStudio.Motion` | `net10.0` | 运动控制纯契约层（连接 / 轴 / PEG / IPC）+ 插补算法库（`Interpolation` 子命名空间：直线/圆弧/螺旋/样条插补、梯形与七段 S 曲线、前瞻拐角限速、三环 PID；类型命名须避开根层硬件类型，如 `FeedProfile` vs `MotionProfile`） | 引用任何 UI/Windows 类型；引用 App/ViewModel |
 | `WaferMapStudio.ViewModel` | `net10.0` | 文档/浏览器视图模型、加载与切换编排、解析信息与错误日志 | 引用 `WindowsBase`/WPF（须可跨平台单测）；弹文件对话框（走 `IFileDialogService`） |
 | `WaferMapStudio.Rendering` | `net10.0-windows` | 可复用 `WaferMapView` 控件：Canvas 绘制、Viewbox 自适应、按 pitch 等比格宽/格高、滚轮缩放/拖动平移、点选、图例浮层 | 引用 App 或 ViewModel；持有业务状态；自行推导网格几何 |
@@ -62,8 +62,8 @@ WaferMapStudio.InterpolationApp（插补算法入口）
 | `WaferMapStudio.InterpolationApp` | `net10.0-windows` (WinExe) | **插补算法入口**：独立 Host 装配、插补主窗口与 `InterpolationView`（轨迹绘制）、插补 VM 编排 | 引用 `App`（图谱解析入口）；引用 `Rendering`/`Core`；承载解析逻辑 |
 
 **归属判定顺序**（新代码放哪里）：
-1. 与文件格式/解析相关（新增 Reader、字段映射）→ `E142Transfer` 的 `Import/`；
-2. NeutralWaferMap → 视觉模型 / 颜色 / 图例的纯数据规则 → `WaferMapStudio.Core`；
+1. 与文件格式/解析/导出写出相关（新增 Reader、导出 Writer、统计格式）→ `E142Transfer` 的 `Import/`（`Import/Export/`）；
+2. NeutralWaferMap → 视觉模型 / 颜色 / 图例，以及当前图中 die → 导出统计的纯数据规则 → `WaferMapStudio.Core`；
 2.5 插补 / 时间律 / 伺服控制等运动控制算法 → `WaferMapStudio.Motion.Interpolation`；
 3. 与 WPF 视觉对象相关、可被其他上位机复用 → `WaferMapStudio.Rendering`；
 4. 只服务界面的状态编排 → `WaferMapStudio.ViewModel`（仅当必须依赖 WPF 类型时才允许留在 App）；
@@ -76,7 +76,7 @@ WaferMapStudio.InterpolationApp（插补算法入口）
 ## 3. `tests/`、`tools/` 与 `assets/`
 
 ### tests/
-- 自检程序 `E142Transfer.SelfTest`（运行即打印全部 OK，覆盖解析闭环与导入链路）；
+- 自检程序 `E142Transfer.SelfTest`（运行即打印全部 OK，覆盖解析闭环、导入链路与图谱导出）；
 - xunit 工程命名 `WaferMapStudio.<被测层>.Tests`，一个被测项目对应一个测试工程；
 - 测试工程不得被 `src/` 引用；测试数据写到 `Path.GetTempPath()` 并在用例结束清理。
 

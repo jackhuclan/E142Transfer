@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using E142Transfer.Import;
+using E142Transfer.Import.Export;
 using WaferMapStudio.Core.Visuals;
 using WaferMapStudio.ViewModel.Services;
 
@@ -90,9 +91,99 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
         StatusText = value is null
             ? "就绪"
             : $"{value.FileName} · {value.FormatName} · {value.Grid} · 良率 {value.YieldText}";
+        ExportStatusText = "就绪：选择导出格式后点击「导出当前图谱」。";
+        OnPropertyChanged(nameof(CurrentBinSummary));
         if (value is not null)
         {
             AddLog("INFO", $"切换到 {value.FileName}（{value.FormatName}，{value.DieCount} die，告警 {value.Issues.Count} 条）");
+        }
+    }
+
+    // ---------------------------------------------------------------- 导出
+
+    /// <summary>系统支持的导出格式（与注册表同源，界面下拉框按此顺序呈现）。</summary>
+    public IReadOnlyList<string> ExportFormats => WaferMapExportFormats.DisplayNames;
+
+    [ObservableProperty]
+    private int selectedExportFormatIndex;
+
+    [ObservableProperty]
+    private string _exportStatusText = "就绪：选择导出格式后点击「导出当前图谱」。";
+
+    /// <summary>
+    /// 当前图中 bin 统计摘要。每次读取都从 <see cref="WaferMapDocumentViewModel.Visual"/>
+    /// 现算，不缓存——图中新增/删除/筛选/改过的 bin 都会立即反映。
+    /// </summary>
+    public string CurrentBinSummary => SelectedDocument is { } doc
+        ? WaferMapExportDataFactory.FromVisual(doc.Visual).Summary()
+        : "未加载图谱";
+
+    /// <summary>
+    /// 按所选格式导出当前图谱。统计一律从当前展示的 die 重新累计，
+    /// 空图/无 bin/未知类别给出提示但不阻断，失败只记日志不崩溃。
+    /// </summary>
+    [RelayCommand]
+    private void Export()
+    {
+        if (SelectedDocument is not { } doc)
+        {
+            ExportStatusText = "导出失败：尚未加载图谱。";
+            AddLog("ERROR", "导出失败：尚未加载图谱");
+            return;
+        }
+
+        var writer = WaferMapExportFormats.ByIndex(SelectedExportFormatIndex);
+        if (writer is null)
+        {
+            ExportStatusText = "导出失败：未选择有效的导出格式。";
+            AddLog("ERROR", ExportStatusText);
+            return;
+        }
+
+        try
+        {
+            var path = _fileDialog.PickExportFile("导出当前图谱", writer.FilterText, writer.FileExtension);
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return; // 用户取消，不改状态
+            }
+
+            if (!Path.HasExtension(path))
+            {
+                path += writer.FileExtension;
+            }
+
+            // 关键：只从当前图中展示的 die 生成快照，绝不取导入快照/缓存/配置。
+            var data = WaferMapExportDataFactory.FromVisual(doc.Visual);
+            writer.Write(data, path);
+
+            var notes = new List<string>();
+            if (data.IsEmpty)
+            {
+                notes.Add("当前图谱为空，已导出 0 颗 die 的统计");
+            }
+            if (data.HasUnknown)
+            {
+                notes.Add($"含 {data.UnknownDies} 颗未知类别/无 bin 的 die（已原样保留）");
+            }
+
+            ExportStatusText = $"已导出 {writer.DisplayName}：{data.Summary()}"
+                + (notes.Count > 0 ? "；" + string.Join("；", notes) : string.Empty);
+            AddLog("INFO", $"导出 {writer.DisplayName} → {Path.GetFileName(path)}；{data.Summary()}");
+            foreach (var note in notes)
+            {
+                AddLog("WARN", note);
+            }
+
+            OnPropertyChanged(nameof(CurrentBinSummary));
+        }
+        catch (Exception ex) when (ex is IOException
+            or UnauthorizedAccessException
+            or ArgumentException
+            or NotSupportedException)
+        {
+            ExportStatusText = $"导出失败：{ex.Message}";
+            AddLog("ERROR", $"导出失败（{writer.DisplayName}）：{ex.Message}");
         }
     }
 

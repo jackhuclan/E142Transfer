@@ -47,6 +47,7 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <Button Grid.Column="0" Content="选择文件…" Command="{Binding Browser.OpenFileCommand}"
@@ -94,6 +95,22 @@
                         </TextBlock.Style>
                     </TextBlock>
                 </Grid>
+
+                <!-- 导出：格式来自系统注册表，统计口径与当前图一致（见 Browser.CurrentBinSummary） -->
+                <StackPanel Grid.Column="4" Orientation="Vertical" Margin="18,0,0,0"
+                            MinWidth="310" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <ComboBox Style="{StaticResource AppComboBox}" MinWidth="180" MaxWidth="230"
+                                  ItemsSource="{Binding Browser.ExportFormats}"
+                                  SelectedIndex="{Binding Browser.SelectedExportFormatIndex, Mode=TwoWay}"
+                                  ToolTip="选择导出格式（系统支持的图谱导出格式）" />
+                        <Button Content="导出当前图谱…" Command="{Binding Browser.ExportCommand}"
+                                Style="{StaticResource AccentButton}" Margin="8,0,0,0" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Browser.ExportStatusText}" Style="{StaticResource CaptionText}"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Browser.ExportStatusText}"
+                               Margin="0,3,0,0" />
+                </StackPanel>
             </Grid>
         </Border>
 
@@ -265,7 +282,18 @@
 
                 <Border Grid.Row="0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1"
                         Padding="14,8" Background="{StaticResource SurfaceAltBrush}">
-                    <TextBlock Text="解析与运行日志" Style="{StaticResource CaptionText}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="解析与运行日志" Style="{StaticResource CaptionText}" />
+                        <!-- 与导出文件同源的实时统计，便于核对导出结果和当前图一致 -->
+                        <TextBlock Grid.Column="1" Style="{StaticResource CaptionText}"
+                                   Text="{Binding Browser.CurrentBinSummary, StringFormat=当前 bin 统计：{0}}"
+                                   HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
+                                   ToolTip="{Binding Browser.CurrentBinSummary}" Margin="16,0,0,0" />
+                    </Grid>
                 </Border>
 
                 <ListBox Grid.Row="1" ItemsSource="{Binding Browser.Logs}"

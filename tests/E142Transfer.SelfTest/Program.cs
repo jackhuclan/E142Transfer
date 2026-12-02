@@ -172,5 +172,6 @@ Console.WriteLine($"追加后 TransferMap 数: {parsed3.TransferMaps.Count}（�
 if (parsed3.TransferMaps.Count != 2) throw new InvalidOperationException("追加 overlay 失败");
 
 ImportChecks.Run();
+ExportChecks.Run();
 
 Console.WriteLine("\n=== 全部自检通过 ===");
