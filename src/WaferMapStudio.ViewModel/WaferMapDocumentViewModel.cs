@@ -163,6 +163,7 @@ public sealed partial class WaferMapDocumentViewModel : ObservableObject
         WaferMapFormat.Sinf => "SINF",
         WaferMapFormat.CsvXyBin => "CSV / XYBin",
         WaferMapFormat.Klarf => "KLARF",
+        WaferMapFormat.Wm2 => "WM2（Bump Bonder）",
         WaferMapFormat.Tel => "TEL",
         WaferMapFormat.Tff => "TFF",
         WaferMapFormat.Stf => "STIF",

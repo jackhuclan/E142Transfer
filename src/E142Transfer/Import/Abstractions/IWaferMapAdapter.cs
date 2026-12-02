@@ -13,6 +13,8 @@ public enum WaferMapFormat
     G85,
     /// <summary>TSK（Tokyo Seimitsu）探针台逐 die 二进制记录 .DAT（OP 头 + 6 字节网格记录）。</summary>
     TskDat,
+    /// <summary>天通 Bump Bonder .wm2 文本图谱（INI 头 + [BinList] 逐字符类别网格）。</summary>
+    Wm2,
     Klarf,
     Tel,
     Tff,

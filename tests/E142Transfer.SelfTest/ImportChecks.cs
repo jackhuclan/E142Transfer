@@ -4,6 +4,7 @@ using E142Transfer.Import;
 using E142Transfer.Import.Abstractions;
 using E142Transfer.Import.Detection;
 using E142Transfer.Import.Model;
+using E142Transfer.Import.Readers;
 using E142Transfer.Import.Writers;
 using E142Transfer.Models;
 
@@ -468,6 +469,144 @@ public static class ImportChecks
             catch (UnsupportedWaferMapFormatException)
             {
                 Check(true, "非 KLARF 内容不会被误识别（不靠扩展名猜）");
+            }
+
+            // ---------- 11. WM2（天通 Bump Bonder 文本图谱） ----------
+            var wm2 = Path.Combine(dir, "customer.wm2");
+            File.WriteAllText(wm2, """
+            [FileInfo]
+            Name=CA26BB
+            Machine=BumpBonder
+            Model=SBB-5200
+            DataClass=wm2
+            DataForm=TEXT
+            DataVer=1.0
+
+            [Process]
+            ProcessName=Bump Bond
+            MachineName=306312
+            FinalDieX=2
+            FinalDieY=1
+
+            [Condition]
+            DeviceName=
+            ColumnCount=6
+            RowCount=3
+            OrientationFlat=180
+            PositionDieX=2
+            PositionDieY=1
+            NonDieMark=.
+            CategoryCount=3
+            Category1Name=GOOD-CAT
+            Category1Mark=A
+            Category1Count=4
+            Category2Name=BAD-CAT
+            Category2Mark=B
+            Category2Count=3
+            Category3Name=UNUSED
+            Category3Mark=C
+            Category3Count=1
+
+            [BinList]
+            000=------
+            001=..AAB.
+            002=.ABCAB
+            003=......
+            """);
+
+            var wm2Probe = importer.Probe(wm2);
+            Check(wm2Probe.Format == WaferMapFormat.Wm2 && wm2Probe.Score >= 0.9,
+                $"WM2 自动识别（置信度 {wm2Probe.Score:F2}）");
+            var wm2Outcome = importer.Import(wm2);
+            var wm2Map = wm2Outcome.Map;
+            Check(wm2Outcome.Format == WaferMapFormat.Wm2 && wm2Map.DeviceId == "CA26BB" &&
+                  wm2Map.SubstrateId == string.Empty,
+                "WM2 FileInfo.Name → DeviceId；wm2 无晶圆 ID，不伪造 SubstrateId");
+            Check(wm2Map.Layout is { Columns: 6, Rows: 3, OriginLocation: OriginLocation.UpperLeft,
+                   AxisDirection: AxisDirection.DownRight, Orientation: WaferOrientation.Degree180 },
+                "WM2 网格 6x3 + OrientationFlat=180 + 原点/轴向按行 001 在顶端解释");
+            Check(wm2Map.Dies.Count == 18 && wm2Map.GetDie(2, 0)?.BinCode == "A" &&
+                  wm2Map.GetDie(5, 1)?.BinCode == "B",
+                "WM2 BinList 行号 001 基、逐字符列映射正确（列标尺 000 不算数据行）");
+            Check(wm2Map.GetDie(0, 0)?.Class == NeutralBinClass.Null &&
+                  wm2Map.GetDie(0, 0)?.BinCode == string.Empty,
+                "WM2 NonDieMark='.' → Null 空位且不携带 bin 码");
+            Check(wm2Map.BinDefinitions.Count == 3 &&
+                  wm2Map.BinDefinitions["A"].Description == "GOOD-CAT" &&
+                  wm2Map.BinDefinitions["A"].Class == NeutralBinClass.Marked,
+                "WM2 CategoryNMark/Name → bin 定义；无良/不良声明时按 Marked");
+            Check(wm2Map.GoodDies.Count() == 0,
+                "WM2 类别语义未声明时不进入 GoodDies（不把多数类猜成良品）");
+            Check(wm2Map.Metadata.TryGetValue("Condition.Category1Name", out var catName) &&
+                  catName == "GOOD-CAT" &&
+                  wm2Map.Metadata.TryGetValue("Process.MachineName", out var machine) &&
+                  machine == "306312",
+                "WM2 头部字段原样保留到 Metadata");
+            Check(wm2Map.Issues.Any(i => i.Code == "WM2_CATEGORY_SEMANTICS") &&
+                  wm2Map.Issues.Any(i => i.Code == "WM2_PITCH_MISSING") &&
+                  wm2Map.Issues.Any(i => i.Code == "WM2_ORIGIN_ASSUMED"),
+                "WM2 语义/间距/原点三项缺失均明确告警");
+            Check(!wm2Map.Issues.Any(i => i.Code is "WM2_CATEGORY_COUNT_MISMATCH" or
+                      "WM2_UNKNOWN_MARK" or "WM2_ROW_MISMATCH" or "WM2_COL_MISMATCH"),
+                "WM2 自洽样本不产生结构性告警");
+
+            var wm2Projected = NeutralMapProjector.ToDieResults(wm2Map);
+            Check(wm2Projected.Count == 18 && wm2Projected.Count(d => !d.IsDie) == 10,
+                "WM2 投影为 DieResult，10 个空位以 IsDie=false 标记");
+
+            // 厂内配方显式指定类别 → Pass/Fail 时，才允许进入良率统计
+            var mapped = new Wm2MapReader(new Dictionary<string, NeutralBinClass>
+            {
+                ["A"] = NeutralBinClass.Pass,
+                ["B"] = NeutralBinClass.Fail,
+            }).Read(wm2);
+            Check(mapped.GetDie(2, 0)?.Class == NeutralBinClass.Pass &&
+                  mapped.GetDie(4, 0)?.Class == NeutralBinClass.Fail &&
+                  mapped.GoodDies.Count() == 4,
+                "WM2 通过构造参数注入类别映射后按配方分类（A=4 颗 Pass）");
+            Check(!mapped.Issues.Any(i => i.Code == "WM2_CATEGORY_SEMANTICS"),
+                "WM2 显式映射后不再提示类别语义未声明");
+
+            // 头部声明计数与网格不一致、出现未声明字符：按网格为准并告警
+            var wm2Bad = Path.Combine(dir, "bad.wm2");
+            File.WriteAllText(wm2Bad, File.ReadAllText(wm2)
+                .Replace("Category1Count=4", "Category1Count=9")
+                .Replace("002=.ABCAB", "002=.ABCXZ"));
+            var badWm2Map = importer.ImportMap(wm2Bad);
+            Check(badWm2Map.Issues.Any(i => i.Code == "WM2_CATEGORY_COUNT_MISMATCH") &&
+                  badWm2Map.Issues.Any(i => i.Code == "WM2_UNKNOWN_MARK") &&
+                  badWm2Map.Dies.Values.Count(d => d.Class == NeutralBinClass.Unknown) == 2,
+                "WM2 计数不符与未知标记均告警，未知字符按 Unknown 保留");
+
+            // 行列数与声明不一致：按实际数据写入并告警
+            var wm2Short = Path.Combine(dir, "short.wm2");
+            File.WriteAllText(wm2Short, File.ReadAllText(wm2)
+                .Replace("RowCount=3", "RowCount=4")
+                .Replace("001=..AAB.", "001=..AA"));
+            var shortMap = importer.ImportMap(wm2Short);
+            Check(shortMap.Issues.Any(i => i.Code == "WM2_COL_MISMATCH") &&
+                  shortMap.Issues.Any(i => i.Code == "WM2_ROW_MISMATCH") &&
+                  shortMap.Dies.Count == 16,
+                "WM2 行宽/行数不符时按实际字符写入并告警");
+
+            // 客户导出常带 BOM 且改用 .txt 扩展名：内容嗅探优先于扩展名
+            var wm2Txt = Path.Combine(dir, "wm2-export.txt");
+            File.WriteAllText(wm2Txt, "\uFEFF" + File.ReadAllText(wm2));
+            var wm2TxtOutcome = importer.Import(wm2Txt);
+            Check(wm2TxtOutcome.Format == WaferMapFormat.Wm2 && wm2TxtOutcome.Map.Dies.Count == 18,
+                "WM2 带 BOM 的 .txt 导出仍能识别并解析");
+
+            // 扩展名是 .wm2 但内容不是本格式：必须拒绝识别
+            var notWm2 = Path.Combine(dir, "plain.wm2");
+            File.WriteAllText(notWm2, "[FileInfo]\nName=FAKE\nDataClass=other\n");
+            try
+            {
+                importer.Import(notWm2);
+                Check(false, "非 WM2 的 .wm2 文件应抛异常");
+            }
+            catch (UnsupportedWaferMapFormatException)
+            {
+                Check(true, "非 WM2 内容不会被误识别（不靠扩展名猜）");
             }
         }
         finally

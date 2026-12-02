@@ -35,6 +35,7 @@ public sealed class WaferMapFormatDetector
         new SinfMapReader(),
         new G85MapReader(),
         new TskDatReader(),
+        new Wm2MapReader(),
         new KlarfMapReader());
 
     /// <summary>识别文件应使用的 Reader。</summary>
