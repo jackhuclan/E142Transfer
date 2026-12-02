@@ -1,6 +1,6 @@
-# E142Transfer — 多格式晶圆图工具箱（解析库 + WaferMapStudio 查看器）
+# WaferMap — 多格式晶圆图工具箱（解析库 + WaferMapStudio 查看器）
 
-面向 PL 检测上位机的 .NET 10 工具箱：**E142Transfer 解析库**把 E142 / G85 / SINF / CSV
+面向 PL 检测上位机的 .NET 10 工具箱：**WaferMap 解析库**把 E142 / G85 / SINF / CSV
 等多格式晶圆图收敛为中性模型，**WaferMapStudio WPF 应用**在其上提供加载、切换、
 渲染、明细与日志的完整 UI。应用按功能拆为两个**相互独立的主程序入口**（图谱解析 /
 插补算法），共享主题与宿主能力，彼此不引用。分层规范见 [AGENTS.md](./AGENTS.md)，
@@ -8,7 +8,7 @@
 
 ## 功能总览
 
-**解析库（src/E142Transfer）**
+**解析库（src/WaferMap）**
 - 多格式 Reader（自动识别 + 置信度打分）：SEMI E142（含 TransferMap 追溯段）、
   SEMI G85-1101（Amkor/Camtek OQA）、SINF（hex bin / BCEQU / 3-Digit / 1-based 修正）、
   TSK 探针台二进制 DAT（含配对 .XTR bin 表）、KLARF 缺陷清单（AOI，die 图无 bin 由缺陷聚合）、
@@ -45,12 +45,12 @@
 ## 构建 / 运行 / 测试
 
 ```bash
-dotnet build E142Transfer.slnx -c Release          # 0 警告 0 错误
-dotnet test E142Transfer.slnx                       # xunit（5 个测试工程，134 项）
-dotnet run --project tests/E142Transfer.SelfTest    # 解析库自检（全部 OK）
+dotnet build WaferMap.slnx -c Release          # 0 警告 0 错误
+dotnet test WaferMap.slnx                       # xunit（5 个测试工程，134 项）
+dotnet run --project tests/WaferMap.SelfTest    # 解析库自检（全部 OK）
 dotnet run --project src/WaferMapStudio.App                 # 启动「图谱解析」入口
 dotnet run --project src/WaferMapStudio.InterpolationApp    # 启动「插补算法」入口
-dotnet run --project tools/E142Transfer.RealSampleCheck -- <wafer-map 文件路径>
+dotnet run --project tools/WaferMap.RealSampleCheck -- <wafer-map 文件路径>
 ```
 
 依赖：.NET 10 SDK（Windows；WPF 项目）。示例数据：`assets/sample-maps/sample-xybin.csv`。
@@ -58,7 +58,7 @@ dotnet run --project tools/E142Transfer.RealSampleCheck -- <wafer-map 文件路�
 ## 目录
 
 ```
-src/E142Transfer/                 解析库（Reader/Writer → NeutralWaferMap；Import/Export 导出适配器）
+src/WaferMap/                 解析库（Reader/Writer → NeutralWaferMap；Import/Export 导出适配器）
 src/WaferMapStudio.Core/          视觉契约 + 映射器 + BinCode 调色板 + 当前图谱导出统计映射器
 src/WaferMapStudio.Motion/        运动控制契约层 + 插补算法库（Interpolation）
 src/WaferMapStudio.ViewModel/     浏览器/文档 VM、插补演示 VM、IFileDialogService 接口
@@ -66,16 +66,16 @@ src/WaferMapStudio.Rendering/     WaferMapView 可复用控件
 src/WaferMapStudio.Shell/         共享模块：亮色主题（Themes/Light.xaml）、文件对话框、Host 生命周期
 src/WaferMapStudio.App/           图谱解析独立入口（WinExe）
 src/WaferMapStudio.InterpolationApp/  插补算法独立入口（WinExe）
-tests/E142Transfer.SelfTest/      解析库自检程序
+tests/WaferMap.SelfTest/      解析库自检程序
 tests/WaferMapStudio.*.Tests/     xunit 单测
-tools/E142Transfer.RealSampleCheck/      真实样本端到端验收工具
-tools/E142Transfer.MotionControlDemo/    插补 + PID 算法控制台示例
+tools/WaferMap.RealSampleCheck/      真实样本端到端验收工具
+tools/WaferMap.MotionControlDemo/    插补 + PID 算法控制台示例
 assets/sample-maps/               示例晶圆图
 docs/                             领域知识库（点墨 → bin → E142 → 格式详解 → 工程实现）
 ```
 
 依赖方向（单向）：
-`App ─► Rendering ─► Core ─► E142Transfer`，`App ─► ViewModel ─► Core`，`ViewModel ─► Motion（含插补算法库）`；
+`App ─► Rendering ─► Core ─► WaferMap`，`App ─► ViewModel ─► Core`，`ViewModel ─► Motion（含插补算法库）`；
 `App ─► Shell`、`InterpolationApp ─► Shell`、`InterpolationApp ─► ViewModel`，
 `Shell ─► ViewModel`（共享主题、文件对话框、Host 装配）。两个入口之间无任何引用。
 

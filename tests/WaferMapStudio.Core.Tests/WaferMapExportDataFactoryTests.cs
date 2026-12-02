@@ -1,7 +1,7 @@
-using E142Transfer.Import;
-using E142Transfer.Import.Abstractions;
-using E142Transfer.Export;
-using E142Transfer.Import.Model;
+using WaferMap.Import;
+using WaferMap.Import.Abstractions;
+using WaferMap.Export;
+using WaferMap.Import.Model;
 using WaferMapStudio.Core.Visuals;
 using Xunit;
 

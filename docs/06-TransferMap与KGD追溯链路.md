@@ -75,4 +75,4 @@ E142 支持的载体类型很全：wafer、frame、strip、tray、tape & reel、
 
 EL/PL/AOI 三映射如果只用于"这一片晶圆内部的分析"，那是单站 map；但一旦要支撑**失效回溯到具体工艺站**或**客户投诉反查**，就需要给每张光学 map 加一层 transfer data：把每个 die 的下游去向（哪个 strip、哪个封装位）记录下来。
 
-建议的数据结构：die 记录里除三映射判定结果，增加 `TransferRef { SubstrateType, SubstrateId, TargetX, TargetY, StackLayer }`，多个下游去向存成列表。本工程已实现，见 [09 工程实现](./09-工程实现-E142Transfer适配器.md)。
+建议的数据结构：die 记录里除三映射判定结果，增加 `TransferRef { SubstrateType, SubstrateId, TargetX, TargetY, StackLayer }`，多个下游去向存成列表。本工程已实现，见 [09 工程实现](./09-工程实现-WaferMap适配器.md)。

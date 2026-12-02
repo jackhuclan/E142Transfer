@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using E142Transfer.Export;
+using WaferMap.Export;
 
 namespace WaferMapStudio.Shell.Dialogs;
 

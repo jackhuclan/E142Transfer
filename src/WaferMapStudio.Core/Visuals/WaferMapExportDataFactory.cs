@@ -1,6 +1,6 @@
-using E142Transfer.Import.Abstractions;
-using E142Transfer.Export;
-using E142Transfer.Import.Model;
+using WaferMap.Import.Abstractions;
+using WaferMap.Export;
+using WaferMap.Import.Model;
 
 namespace WaferMapStudio.Core.Visuals;
 

@@ -8,7 +8,7 @@ namespace WaferMapStudio.ViewModel.Services;
 /// 测试注入假实现。
 ///
 /// 导出流程：点「导出图谱」→ 本服务弹出格式选择窗口 → 用户确认后返回所选
-/// 格式在注册表（<c>E142Transfer.Export.WaferMapExportFormats.All</c>）中的索引，
+/// 格式在注册表（<c>WaferMap.Export.WaferMapExportFormats.All</c>）中的索引，
 /// 再由调用方继续弹出保存文件对话框完成写盘；用户取消则返回 null。
 /// </summary>
 public interface IExportFormatDialogService

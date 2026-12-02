@@ -2,7 +2,7 @@
 
 > 样本：`E:\wafer-ws\Map图谱\TSK\Q4FR02-02B4.DAT`（69,158 字节）、`Q4FR02-03A7.DAT`
 > 结论：TSK（Tokyo Seimitsu）探针台的**逐 die 二进制记录**，与同批次 `*.MAP` / `*.XTR` 三件套配套。
-> 本工程的实现见 `src/E142Transfer/Import/Readers/TskDatReader.cs` 与 `XtrBinTable.cs`。
+> 本工程的实现见 `src/WaferMap/Import/Readers/TskDatReader.cs` 与 `XtrBinTable.cs`。
 
 ## 1. 文件族中的角色
 

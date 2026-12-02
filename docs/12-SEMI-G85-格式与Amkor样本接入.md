@@ -70,7 +70,7 @@ NullBin（`255`）保留为 `NeutralBinClass.Null` die，使网格完整 = Rows�
 
 ## 12.5 真实样本校验结果
 
-`dotnet run --project E142Transfer.RealSampleCheck -- <样本路径>` 输出：
+`dotnet run --project WaferMap.RealSampleCheck -- <样本路径>` 输出：
 
 ```
 识别格式: G85 (置信度 1.00)
@@ -108,7 +108,7 @@ die总数=6072 GoodDies=198
 - `scripts/validate_g85.py`：无 .NET 环境的轻量预检脚本（标准库即可运行）。
 
 以后再拿到新的 Amkor/G85 数据，按同一流程执行：
-1. `dotnet run --project E142Transfer.RealSampleCheck -- <新样本>` 出报告；
+1. `dotnet run --project WaferMap.RealSampleCheck -- <新样本>` 出报告；
 2. 对照映射表逐字段确认，重点盯 None/Origin/单位；
 3. 按校验清单逐条核对 Issues；
 4. 若有新变体，扩展 `G85MapReader` + 自检用例，跑全量自检；
@@ -124,7 +124,7 @@ die总数=6072 GoodDies=198
 | `Import/Model/NeutralWaferMap.cs` | 新增 `Marked` 类别、`DieSize*`、`ReferenceDie`、`Metadata` |
 | `Models/E142Enums.cs` | 新增 `BinQuality.Marked` |
 | `Import/NeutralMapProjector.cs` | Marked 投影映射 |
-| `E142Transfer.SelfTest/ImportChecks.cs` | 新增 20 项 G85 自检 |
-| `E142Transfer.RealSampleCheck/` | 新增验证工具项目并加入 solution |
+| `WaferMap.SelfTest/ImportChecks.cs` | 新增 20 项 G85 自检 |
+| `WaferMap.RealSampleCheck/` | 新增验证工具项目并加入 solution |
 | `.workbuddy/skills/amkor-g85-ingest/` | 新增可复用技能 |
 | `docs/12-SEMI-G85-格式与Amkor样本接入.md` | 本文档 |

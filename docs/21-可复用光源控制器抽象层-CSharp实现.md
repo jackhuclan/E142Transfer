@@ -182,8 +182,8 @@ private void InspectFault(int channel, LightChannelStatus status)
 
 ## 5. 验证
 
-- `dotnet build E142Transfer.slnx -c Release`：0 警告 0 错误。
-- `dotnet test E142Transfer.slnx -c Release`：93 全绿（Core 42 + ViewModel 17 + **Lighting 15** + Motion 19）。
+- `dotnet build WaferMap.slnx -c Release`：0 警告 0 错误。
+- `dotnet test WaferMap.slnx -c Release`：93 全绿（Core 42 + ViewModel 17 + **Lighting 15** + Motion 19）。
 - Lighting 测试覆盖：连接/能力读取、开关与亮度保持、mA 换算、批量设置、全关、通道与亮度越界、未连接操作、设备异常归一化、取消传播、故障事件、不支持过渡的校验。
 
 ## 6. 小结

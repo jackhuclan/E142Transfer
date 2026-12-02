@@ -1,7 +1,7 @@
-using E142Transfer.Import;
-using E142Transfer.Import.Abstractions;
-using E142Transfer.Export;
-using E142Transfer.Import.Model;
+using WaferMap.Import;
+using WaferMap.Import.Abstractions;
+using WaferMap.Export;
+using WaferMap.Import.Model;
 using WaferMapStudio.Core.Visuals;
 using WaferMapStudio.ViewModel;
 using WaferMapStudio.ViewModel.Services;
@@ -260,13 +260,13 @@ public sealed class WaferMapExportTests : IDisposable
 
     private static IWaferMapReader ReadersFor(string key) => key switch
     {
-        "Sinf" => new E142Transfer.Import.Readers.SinfMapReader(),
-        "Wm2" => new E142Transfer.Import.Readers.Wm2MapReader(),
-        "CsvXyBin" => new E142Transfer.Import.Readers.XyBinCsvReader(),
-        "E142" => new E142Transfer.Import.Readers.E142MapReader(),
-        "G85" => new E142Transfer.Import.Readers.G85MapReader(),
-        "Klarf" => new E142Transfer.Import.Readers.KlarfMapReader(),
-        "TskDat" => new E142Transfer.Import.Readers.TskDatReader(),
+        "Sinf" => new WaferMap.Import.Readers.SinfMapReader(),
+        "Wm2" => new WaferMap.Import.Readers.Wm2MapReader(),
+        "CsvXyBin" => new WaferMap.Import.Readers.XyBinCsvReader(),
+        "E142" => new WaferMap.Import.Readers.E142MapReader(),
+        "G85" => new WaferMap.Import.Readers.G85MapReader(),
+        "Klarf" => new WaferMap.Import.Readers.KlarfMapReader(),
+        "TskDat" => new WaferMap.Import.Readers.TskDatReader(),
         _ => throw new ArgumentOutOfRangeException(nameof(key)),
     };
 

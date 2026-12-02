@@ -56,5 +56,5 @@ die 可以理解为晶圆上的一个"对象"，bin 则可以理解为对这颗�
 - 点墨的来龙去脉 → [01 点墨（Inking）与 EDS 流程](./01-点墨-Inking-与EDS流程.md)：本文的 die / bin 正是"数据墨点"的两端。
 - hard bin / soft bin 的编码规则 → [02 Bin 编码规则](./02-Bin编码规则-hard-soft-bin.md)：对应时间视角里的首测 / 复测 / 最终 bin。
 - 码值到语义的映射 → [03 BinCode](./03-BinCode-码值到语义的映射.md)：对应"bin 表是 map 级字典"。
-- 工程落地 → [09 E142Transfer 适配器](./09-工程实现-E142Transfer适配器.md)：`DieVisual` / `NeutralBinDefinition` 所在层。
+- 工程落地 → [09 WaferMap 适配器](./09-工程实现-WaferMap适配器.md)：`DieVisual` / `NeutralBinDefinition` 所在层。
 - 边界陷阱的真实样本 → [12 SEMI G85](./12-SEMI-G85-格式与Amkor样本接入.md)（Marked）、[13 TSK DAT](./13-TSK探针台DAT格式详解.md)（空位与 bin 漂移）、[14 KLARF AOI](./14-KLARF-AOI缺陷清单样本解析.md)（无 bin 图）。

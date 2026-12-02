@@ -5,7 +5,7 @@ namespace WaferMapStudio.Motion.Tests;
 
 /// <summary>
 /// 插补算法（时间律 / 前瞻 / 引擎 / PID）核心行为的回归测试。
-/// 参数沿用仓库工具 E142Transfer.MotionControlDemo 与 UI 演示页的默认值。
+/// 参数沿用仓库工具 WaferMap.MotionControlDemo 与 UI 演示页的默认值。
 /// </summary>
 public class InterpolationEngineTests
 {

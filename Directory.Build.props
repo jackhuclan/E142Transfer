@@ -15,7 +15,7 @@
     <Company>jackhuclan</Company>
 
     <!-- 产品与描述 -->
-    <Product>E142Transfer</Product>
+    <Product>WaferMap</Product>
     <Description>
       SEMI E142 / G85 / SINF / CSV 多格式晶圆图工具箱：解析库（多格式 Reader →
       中性模型 NeutralWaferMap、TransferMap 追溯）与 WaferMapStudio 桌面应用
@@ -23,8 +23,8 @@
     </Description>
 
     <!-- 项目地址 -->
-    <PackageProjectUrl>https://github.com/jackhuclan/E142Transfer</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/jackhuclan/E142Transfer.git</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/jackhuclan/WaferMap</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/jackhuclan/WaferMap.git</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
 
     <!-- 版权与许可证 -->

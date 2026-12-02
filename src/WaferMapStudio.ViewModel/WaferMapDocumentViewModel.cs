@@ -1,8 +1,8 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
-using E142Transfer.Import;
-using E142Transfer.Import.Abstractions;
-using E142Transfer.Import.Model;
+using WaferMap.Import;
+using WaferMap.Import.Abstractions;
+using WaferMap.Import.Model;
 using WaferMapStudio.Core.Visuals;
 
 namespace WaferMapStudio.ViewModel;

@@ -9,8 +9,8 @@
 ## 1. 顶层布局
 
 ```
-E142Transfer\  （仓库即项目名：多格式晶圆图工具箱）
-├─ E142Transfer.slnx         解决方案（唯一入口）
+WaferMap\  （仓库即项目名：多格式晶圆图工具箱）
+├─ WaferMap.slnx         解决方案（唯一入口）
 ├─ .editorconfig             代码风格（解决方案级）
 ├─ Directory.Build.props     全解决方案共享元数据：版本单点、语言基线、Deterministic
 ├─ Directory.Packages.props  中央包管理（CPM）：所有 PackageReference 的版本在此
@@ -37,7 +37,7 @@ E142Transfer\  （仓库即项目名：多格式晶圆图工具箱）
 
 ```
 WaferMapStudio.App（图谱解析入口）
-   ├─► WaferMapStudio.Rendering ─► WaferMapStudio.Core ─► E142Transfer
+   ├─► WaferMapStudio.Rendering ─► WaferMapStudio.Core ─► WaferMap
    ├─► WaferMapStudio.ViewModel ─► WaferMapStudio.Core
    │        └─► WaferMapStudio.Motion（硬件契约层 + Interpolation 插补算法库）
    └─► WaferMapStudio.Shell ─► WaferMapStudio.ViewModel
@@ -52,7 +52,7 @@ WaferMapStudio.InterpolationApp（插补算法入口）
 
 | 项目 | 目标框架 | 职责 | 禁止 |
 |---|---|---|---|
-| `E142Transfer` | `net10.0` | 解析库：E142/G85/SINF/CSV Reader → 中性模型 `NeutralWaferMap`、TransferMap 解析/生成、坐标归一化；`Import/Export` 导出格式 Writer 与注册表 | 引用任何 UI/Windows 类型 |
+| `WaferMap` | `net10.0` | 解析库：E142/G85/SINF/CSV Reader → 中性模型 `NeutralWaferMap`、TransferMap 解析/生成、坐标归一化；`Import/Export` 导出格式 Writer 与注册表 | 引用任何 UI/Windows 类型 |
 | `WaferMapStudio.Core` | `net10.0` | 视觉契约（`DieVisual`/`WaferMapVisual`）、`NeutralWaferMap → 视觉模型` 映射器、当前图中 die → 导出统计的映射器（`Visuals/WaferMapExportDataFactory`）、BinCode→颜色调色板与图例、视口缩放/平移几何（`Interaction/ViewportZoom`）、按 die 步距等比的网格几何（`Visuals/GridMetrics`） | 引用任何 UI/Windows 类型 |
 | `WaferMapStudio.Motion` | `net10.0` | 运动控制纯契约层（连接 / 轴 / PEG / IPC）+ 插补算法库（`Interpolation` 子命名空间：直线/圆弧/螺旋/样条插补、梯形与七段 S 曲线、前瞻拐角限速、三环 PID；类型命名须避开根层硬件类型，如 `FeedProfile` vs `MotionProfile`） | 引用任何 UI/Windows 类型；引用 App/ViewModel |
 | `WaferMapStudio.ViewModel` | `net10.0` | 文档/浏览器视图模型、加载与切换编排、解析信息与错误日志 | 引用 `WindowsBase`/WPF（须可跨平台单测）；弹文件对话框（走 `IFileDialogService`） |
@@ -62,7 +62,7 @@ WaferMapStudio.InterpolationApp（插补算法入口）
 | `WaferMapStudio.InterpolationApp` | `net10.0-windows` (WinExe) | **插补算法入口**：独立 Host 装配、插补主窗口与 `InterpolationView`（轨迹绘制）、插补 VM 编排 | 引用 `App`（图谱解析入口）；引用 `Rendering`/`Core`；承载解析逻辑 |
 
 **归属判定顺序**（新代码放哪里）：
-1. 与文件格式/解析/导出写出相关（新增 Reader、导出 Writer、统计格式）→ `E142Transfer` 的 `Import/`（`Import/Export/`）；
+1. 与文件格式/解析/导出写出相关（新增 Reader、导出 Writer、统计格式）→ `WaferMap` 的 `Import/`（`Import/Export/`）；
 2. NeutralWaferMap → 视觉模型 / 颜色 / 图例，以及当前图中 die → 导出统计的纯数据规则 → `WaferMapStudio.Core`；
 2.5 插补 / 时间律 / 伺服控制等运动控制算法 → `WaferMapStudio.Motion.Interpolation`；
 3. 与 WPF 视觉对象相关、可被其他上位机复用 → `WaferMapStudio.Rendering`；
@@ -76,12 +76,12 @@ WaferMapStudio.InterpolationApp（插补算法入口）
 ## 3. `tests/`、`tools/` 与 `assets/`
 
 ### tests/
-- 自检程序 `E142Transfer.SelfTest`（运行即打印全部 OK，覆盖解析闭环、导入链路与图谱导出）；
+- 自检程序 `WaferMap.SelfTest`（运行即打印全部 OK，覆盖解析闭环、导入链路与图谱导出）；
 - xunit 工程命名 `WaferMapStudio.<被测层>.Tests`，一个被测项目对应一个测试工程；
 - 测试工程不得被 `src/` 引用；测试数据写到 `Path.GetTempPath()` 并在用例结束清理。
 
 ### tools/
-- `E142Transfer.RealSampleCheck`：对真实晶圆图文件做端到端解析报告（现场验收用）；
+- `WaferMap.RealSampleCheck`：对真实晶圆图文件做端到端解析报告（现场验收用）；
 - 工具可引用 `src/`，但 `src/` 不得引用 `tools/`。
 
 ### assets/
@@ -93,7 +93,7 @@ WaferMapStudio.InterpolationApp（插补算法入口）
 ## 4. Visual Studio 解决方案分层
 
 解决方案必须与磁盘结构一致，分组名固定 `Solution Items` / `src` / `tests` / `tools`，
-不允许项目平铺在根。新增项目必须同时改两处：磁盘目录 + `E142Transfer.slnx` 对应分组；
+不允许项目平铺在根。新增项目必须同时改两处：磁盘目录 + `WaferMap.slnx` 对应分组；
 漏改 slnx 会导致 CI 不编译该项目。
 
 ---
@@ -103,10 +103,10 @@ WaferMapStudio.InterpolationApp（插补算法入口）
 - [ ] 位置符合 §2 的归属规则，命名符合 `WaferMapStudio.<层>[.<子域>]` 或解析库既有命名；
 - [ ] 目标框架与所在层一致（解析库/Core/ViewModel 为 `net10.0`，渲染/App 为 `net10.0-windows`）；
 - [ ] 依赖方向符合 §2 的单向图，没有反向引用；
-- [ ] `E142Transfer.slnx` 已加入对应分组；
+- [ ] `WaferMap.slnx` 已加入对应分组；
 - [ ] 有对应测试（解析库/Core/ViewModel 强制）；
-- [ ] `dotnet build E142Transfer.slnx -c Release` 0 警告 0 错误、
-      `dotnet test E142Transfer.slnx` 全绿、`dotnet run --project tests/E142Transfer.SelfTest` 全 OK；
+- [ ] `dotnet build WaferMap.slnx -c Release` 0 警告 0 错误、
+      `dotnet test WaferMap.slnx` 全绿、`dotnet run --project tests/WaferMap.SelfTest` 全 OK；
 - [ ] 文档/报告与代码同批提交，版本号只改 `Directory.Build.props` 一处；
 - [ ] 提交信息用中文 Conventional Commits，尾注版本号（如 `feat(app): … (0.2.0)`）。
 
@@ -124,11 +124,28 @@ WaferMapStudio.InterpolationApp（插补算法入口）
 
 每个方案必须按"实现 → 验证 → 提交 → 推送"的闭环处理：
 
-- **提交/推送的前提是方案已完整实现且全部验证通过**。验证至少包含 §5 检查清单中的 Release 构建、`dotnet test` 全绿和 `E142Transfer.SelfTest` 全 OK（如涉及 UI/真实样本，还应完成对应人工或端到端验收）。
-- **仅当上述条件满足时**，才可将本次方案相关的代码变更提交并推送到当前分支；一次提交只包含一个完整方案，不要把无关文件或不同方案的改动混在一起。
+- **提交/推送的前提是方案已完整实现且全部验证通过**。验证至少包含 §5 检查清单中的 Release 构建、`dotnet test` 全绿和 `WaferMap.SelfTest` 全 OK（如涉及 UI/真实样本，还应完成对应人工或端到端验收）。
 - 提交信息用一句简洁的中文描述本次完成的功能或修复内容，并遵循 §5 的中文 Conventional Commits 与版本号尾注约定，例如 `fix(import): 修正 G85 坐标偏移 (0.2.1)`。不得使用 `WIP`、`临时提交` 等表示未完成的提交信息。
-- 提交成功后立即推送到当前分支对应的远端，并确认推送结果。
-- **若方案未完成或任一验证项未通过，不要提交，也不要推送**；应先修复问题并重新验证，直到满足提交条件。
+
+### 7.1 每次任务的提交与推送纪律
+
+每次完成编码、修改文件或配置调整的任务后，必须按以下顺序处理，不做即视为任务未收尾：
+
+1. **检查工作区变更**：先 `git status` 查看当前改动，确认哪些是本任务产生、哪些是无关或历史遗留。
+2. **仅暂存相关改动**：只 `git add` 与本任务相关的文件，不要把无关文件或不同任务的改动混进本次提交；一次提交只包含一个完整任务。
+3. **生成简洁明确的提交信息并提交**：遵循上述中文 Conventional Commits 与版本号尾注约定，用一句话说明本次改了什么。
+4. **推送到已配置的远程仓库**：`git push` 到当前分支对应的远端，并确认推送结果。
+
+### 7.2 停止条件（先说明原因，不强行操作）
+
+遇到以下任一情况，**先向用户说明原因并停止**，不要继续提交或推送，等待用户处理或指示：
+
+- **没有变更**：`git status` 为空，无可提交内容。
+- **测试失败**：`dotnet test` 未全绿或任一验证项未通过（应保留改动、先修复并重新验证）。
+- **存在冲突**：本地与远端不一致、合并/变基冲突，或提交信息/暂存区状态异常。
+- **推送失败**：远端拒绝、无权限、网络失败或上游已前进等。
+
+**禁止**在任何上述情形下使用 `--force`、`--no-verify`、`--allow-empty` 等强制手段提交或推送；应如实报告原因，由用户决定后续处理。若方案未完成或任一验证项未通过，不要提交，也不要推送；应先修复问题并重新验证，直到满足提交条件。
 
 ---
 

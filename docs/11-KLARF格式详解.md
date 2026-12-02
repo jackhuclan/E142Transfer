@@ -191,7 +191,7 @@ NeutralWaferMap
       └─ ImageFile               // 复核图路径
 ```
 
-已实现：`src/E142Transfer/Import/Readers/KlarfMapReader.cs`（`WaferMapFormat.Klarf`），
+已实现：`src/WaferMap/Import/Readers/KlarfMapReader.cs`（`WaferMapFormat.Klarf`），
 真实样本逐段解析与字段对照见 [14 KLARF 真实样本解析](./14-KLARF-AOI缺陷清单样本解析.md)。
 
 转成 E142 时再按 die 聚合成结果级 bin（本工程的默认口径）：
@@ -201,7 +201,7 @@ NeutralWaferMap
 - 不在 die 图内 → 不建 die（KLARF 用"格位缺失"表达晶圆外形，没有 Null 码）；
 - 超过 256 类时先合并映射，并预留 Null / Pass。
 
-这正好对应 PL 检测上位机的三映射分工：**EL / PL 走 E142 / SINF 结果级链路，AOI 走 KLARF 缺陷级链路**，最后在 `NeutralWaferMap` 汇合。新增 Reader 的步骤见 [09 工程实现](./09-工程实现-E142Transfer适配器.md) 的「新增一种格式」。
+这正好对应 PL 检测上位机的三映射分工：**EL / PL 走 E142 / SINF 结果级链路，AOI 走 KLARF 缺陷级链路**，最后在 `NeutralWaferMap` 汇合。新增 Reader 的步骤见 [09 工程实现](./09-工程实现-WaferMap适配器.md) 的「新增一种格式」。
 
 > 注意：**KLARF 里的 die 级 pass/fail 是推导值，不是官方 disposition**。`KlarfMapReader` 恒定发
 > `KLARF_NO_DIE_BIN` 告警，避免把 AOI 的缺陷抽查结果误当最终良率。

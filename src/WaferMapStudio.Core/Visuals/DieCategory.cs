@@ -1,7 +1,7 @@
 namespace WaferMapStudio.Core.Visuals;
 
 /// <summary>
-/// die 的视觉类别。是 <see cref="E142Transfer.Import.Model.NeutralBinClass"/>
+/// die 的视觉类别。是 <see cref="WaferMap.Import.Model.NeutralBinClass"/>
 /// 在渲染侧的投影：渲染只关心"涂什么颜色、算不算良品"，不关心格式方言。
 /// </summary>
 public enum DieCategory

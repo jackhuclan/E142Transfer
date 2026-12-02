@@ -1,7 +1,7 @@
 using System.Text;
-using E142Transfer.Export;
-using E142Transfer.Import.Model;
-using E142Transfer.Import.Readers;
+using WaferMap.Export;
+using WaferMap.Import.Model;
+using WaferMap.Import.Readers;
 using WaferMapStudio.Core.Visuals;
 using Xunit;
 using Xunit.Abstractions;

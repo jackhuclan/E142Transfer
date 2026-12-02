@@ -53,4 +53,4 @@ EL / PL / AOI 三映射导入模块要做两件事：
 
 三张 mapping 的比对，就是三套 BinCode 语义在 die 坐标系下的对齐与交叉统计。把自己的判定类别（如"PL 暗点"、"AOI 崩边"）设计成可扩展的 BinCode 表，比硬编码颜色要干净得多。
 
-本工程的实现见 [09 工程实现](./09-工程实现-E142Transfer适配器.md) 的 `NeutralBinDefinition`。
+本工程的实现见 [09 工程实现](./09-工程实现-WaferMap适配器.md) 的 `NeutralBinDefinition`。

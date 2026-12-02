@@ -153,7 +153,7 @@ public partial class WaferMapView : UserControl
     private BinColorPalette EffectivePalette => Palette ?? BinColorPalette.FromMap(
         Map ?? new WaferMapVisual
         {
-            Format = E142Transfer.Import.Abstractions.WaferMapFormat.Unknown,
+            Format = WaferMap.Import.Abstractions.WaferMapFormat.Unknown,
             SourcePath = string.Empty,
             Columns = 1,
             Rows = 1,

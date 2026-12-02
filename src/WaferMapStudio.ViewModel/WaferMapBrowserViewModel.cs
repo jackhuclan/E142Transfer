@@ -1,8 +1,8 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using E142Transfer.Import;
-using E142Transfer.Export;
+using WaferMap.Import;
+using WaferMap.Export;
 using WaferMapStudio.Core.Visuals;
 using WaferMapStudio.ViewModel.Services;
 
@@ -10,7 +10,7 @@ namespace WaferMapStudio.ViewModel;
 
 /// <summary>
 /// 晶圆图浏览器视图模型：负责「打开文件 → 解析 → 生成文档 → 多文档切换」的编排，
-/// 以及全局错误日志。解析细节全部委托 E142Transfer 的导入门面，本层不做格式判断。
+/// 以及全局错误日志。解析细节全部委托 WaferMap 的导入门面，本层不做格式判断。
 /// </summary>
 public sealed partial class WaferMapBrowserViewModel : ObservableObject
 {
@@ -248,7 +248,7 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
             or UnauthorizedAccessException
             or InvalidOperationException
             or FormatException
-            or E142Transfer.Import.Detection.UnsupportedWaferMapFormatException)
+            or WaferMap.Import.Detection.UnsupportedWaferMapFormatException)
         {            AddLog("ERROR", $"解析失败：{Path.GetFileName(path)} · {ex.Message}");
             StatusText = "加载失败";
         }

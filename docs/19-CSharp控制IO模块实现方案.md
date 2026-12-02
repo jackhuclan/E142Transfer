@@ -215,8 +215,8 @@ public sealed class BridgeIoController : IIoController
 ## 8. 落地待办（型号确认后）
 
 - [ ] 按 `AGENTS.md` 归属规则新建 `src/WaferMapStudio.Io/`（纯 net10.0 契约层）与 `tests/WaferMapStudio.Io.Tests/`；
-- [ ] `E142Transfer.slnx` 的 src/tests 分组各加对应项目；
+- [ ] `WaferMap.slnx` 的 src/tests 分组各加对应项目；
 - [ ] 真机实现放进程外桥接（复用 ACS x86 服务）或独立主站库，视协议而定；
 - [ ] `AppServices.cs` 集中注册 DI；
-- [ ] 跑通 `dotnet build E142Transfer.slnx -c Release` 0 警告、`dotnet test` 全绿；
+- [ ] 跑通 `dotnet build WaferMap.slnx -c Release` 0 警告、`dotnet test` 全绿；
 - [ ] 版本号只在 `Directory.Build.props` 改一处。

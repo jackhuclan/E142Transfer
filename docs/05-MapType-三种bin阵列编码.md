@@ -62,4 +62,4 @@ SEMI E142 定义了 **MapType**，规定同一张晶圆图的 bin 码阵列"怎�
 - Row/Column 要按"起点 + 长度"随机写入二维数组，不能假设输入有序；
 - 三种都要把 Layout 声明的 OriginLocation / AxisDirection 应用到索引到物理坐标的映射上——否则编码对了、图却是转的。
 
-本工程的 `E142MapReader` 已支持 2DArray / Array / Coordinate，Row/Column 会写入 `ImportIssue` 提示，见 [09 工程实现](./09-工程实现-E142Transfer适配器.md)。
+本工程的 `E142MapReader` 已支持 2DArray / Array / Coordinate，Row/Column 会写入 `ImportIssue` 提示，见 [09 工程实现](./09-工程实现-WaferMap适配器.md)。
