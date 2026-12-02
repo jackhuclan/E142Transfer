@@ -134,6 +134,9 @@ public sealed class Wm2MapReader : IWaferMapReader
                 Description = nameOfCategory,
                 Class = ResolveClass(mark),
             });
+            // 按 Category1..N 的原始序号入表：名称、标记、顺序都是客户文件事实，
+            // 展示与后续导出必须原样使用，禁止重新生成或重排。
+            map.AddBinCategory(new NeutralBinCategory(i, nameOfCategory, mark));
         }
         if (categories.Count == 0)
             map.AddIssue("WM2_NO_CATEGORIES", "[Condition] 没有可用的 Category 定义，网格字符将无法归类", false);

@@ -43,6 +43,17 @@ public sealed class NeutralBinDefinition
     };
 }
 
+/// <summary>
+/// 图谱文件声明的一个 bin 分类（如 wm2 的 CategoryN）。
+///
+/// Ordinal / Name / Mark 都是文件事实：导入后必须按 Ordinal 升序原样保存与使用，
+/// 展示与导出都不得按字母、语义或颜色重排，也不得重命名或重新分配 Mark。
+/// </summary>
+/// <param name="Ordinal">文件里的分类序号（Category1..CategoryN 的 N，从 1 起）。</param>
+/// <param name="Name">文件里的分类名称（CategoryNName）。</param>
+/// <param name="Mark">文件里的单字符类别标记（CategoryNMark），即网格字符。</param>
+public sealed record NeutralBinCategory(int Ordinal, string Name, string Mark);
+
 /// <summary>中性 die 记录。坐标一律为文件坐标，坐标变换交给 CoordinateNormalizer。</summary>
 public readonly record struct NeutralDie(int X, int Y)
 {
@@ -142,6 +153,15 @@ public sealed class NeutralWaferMap
     private readonly Dictionary<string, NeutralBinDefinition> _binDefinitions =
         new(StringComparer.Ordinal);
     public IReadOnlyDictionary<string, NeutralBinDefinition> BinDefinitions => _binDefinitions;
+
+    private readonly List<NeutralBinCategory> _binCategories = [];
+    /// <summary>
+    /// 文件声明的分类表，严格按文件中 Category1..CategoryN 的顺序保存。
+    /// 仅声明式格式（wm2 等）填充；其他格式的导出可自由分配标记。
+    /// </summary>
+    public IReadOnlyList<NeutralBinCategory> BinCategories => _binCategories;
+
+    public void AddBinCategory(NeutralBinCategory category) => _binCategories.Add(category);
 
     private readonly Dictionary<(int X, int Y), NeutralDie> _dies = [];
     public IReadOnlyDictionary<(int X, int Y), NeutralDie> Dies => _dies;

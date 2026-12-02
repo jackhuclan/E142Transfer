@@ -63,6 +63,12 @@ public sealed class WaferMapExportData
     /// <summary>按 bin 码重新累计的数量，与 <see cref="Dies"/> 同源。</summary>
     public required IReadOnlyList<ExportBinCount> BinCounts { get; init; }
 
+    /// <summary>
+    /// 从导入文件继承的分类表（名称/标记/顺序）；导出时只有数量允许重算，
+    /// 名称、标记与顺序必须原样写回。非声明式格式为空。
+    /// </summary>
+    public IReadOnlyList<NeutralBinCategory> BinCategories { get; init; } = [];
+
     /// <summary>有效 die 数：以 bin 统计为准，天然等于明细行数。</summary>
     public int TotalDies => BinCounts.Sum(b => b.Count);
 

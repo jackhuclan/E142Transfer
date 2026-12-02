@@ -8,9 +8,12 @@ namespace E142Transfer.Import.Export;
 /// 天通 Bump Bonder .wm2 真实写出器。
 ///
 /// 产出可被 <see cref="Readers.Wm2MapReader"/> 读回的 INI 四段文本：
-/// [FileInfo]/[Process]/[Condition]/[BinList]。每个当前 bin 分配一个单字符
-/// Category 标记，CategoryNCount 与 [BinList] 网格均取自当前图实时统计，
-/// 与头部声明天然一致（Reader 的交叉校验不会再报数量不符）。
+/// [FileInfo]/[Process]/[Condition]/[BinList]。
+///
+/// 分类保真约定：导入文件若声明了 Category1..CategoryN，则其名称、标记与顺序
+/// 是客户文件事实，必须原样写回；只有 CategoryNCount 与 [BinList] 网格依据当前图
+/// 重新统计。禁止重新生成标记、重命名分类或按字母/语义重排。
+/// 当前图出现文件未声明的新 bin 时，才在末尾追加并分配不冲突的标记。
 /// </summary>
 public sealed class Wm2MapExportWriter : IWaferMapExportWriter
 {
@@ -30,16 +33,44 @@ public sealed class Wm2MapExportWriter : IWaferMapExportWriter
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         var (cols, rows) = ExportGridSupport.EffectiveSize(data);
-        var bins = ExportGridSupport.OrderedBins(data);
 
-        // bin → 单字符类别标记；避开空位标记。
-        var markOf = new Dictionary<(string Code, NeutralBinClass Class), char>();
-        foreach (var bin in bins)
+        // 数量只从当前图的 die 逐颗累加，绝不读取任何导入声明值。
+        var countOf = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var die in data.Dies)
         {
-            var candidate = ExportGridSupport.SingleCharMark(markOf.Count);
-            while (candidate == NonDieMark)
-                candidate = ExportGridSupport.SingleCharMark(markOf.Count + 1);
-            markOf[(bin.BinCode, bin.Class)] = candidate;
+            if (die.BinCode.Length == 0) continue;
+            countOf.TryGetValue(die.BinCode, out var seen);
+            countOf[die.BinCode] = seen + 1;
+        }
+
+        // 文件声明过的分类原样入表：Name / Mark / 顺序均不改写。
+        // SourceCode 是网格字符在 die.BinCode 上的取值，wm2 中即 CategoryNMark。
+        var entries = new List<(string Name, string Mark, string SourceCode)>();
+        var usedMarks = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var category in data.BinCategories)
+        {
+            if (category.Mark.Length == 0) continue;
+            entries.Add((Sanitize(category.Name), Sanitize(category.Mark), category.Mark));
+            usedMarks.Add(category.Mark);
+        }
+
+        // 当前图里出现文件未声明的新 bin：追加到末尾并分配未占用的标记。
+        // 这是唯一允许新增分类的情形，已有分类绝不因此改序或改名。
+        var nextMark = 0;
+        foreach (var bin in data.BinCounts)
+        {
+            if (usedMarks.Contains(bin.BinCode)) continue;
+            var mark = AllocateMark(usedMarks, ref nextMark);
+            var name = string.IsNullOrWhiteSpace(bin.Description) ? bin.BinCode : bin.Description;
+            entries.Add((Sanitize(name), mark.ToString(), bin.BinCode));
+        }
+
+        // die.BinCode → 写出网格字符；声明过的分类直接沿用文件中的 Mark。
+        var markOf = new Dictionary<string, char>(StringComparer.Ordinal);
+        foreach (var entry in entries)
+        {
+            if (entry.Mark.Length > 0 && !markOf.ContainsKey(entry.SourceCode))
+                markOf[entry.SourceCode] = entry.Mark[0];
         }
 
         using var writer = new StreamWriter(path, false, new UTF8Encoding(false));
@@ -71,14 +102,13 @@ public sealed class Wm2MapExportWriter : IWaferMapExportWriter
         writer.WriteLine("PositionDieX=0");
         writer.WriteLine("PositionDieY=0");
         writer.WriteLine($"NonDieMark={NonDieMark}");
-        writer.WriteLine($"CategoryCount={bins.Count.ToString(CultureInfo.InvariantCulture)}");
-        for (var i = 0; i < bins.Count; i++)
+        writer.WriteLine($"CategoryCount={entries.Count.ToString(CultureInfo.InvariantCulture)}");
+        for (var i = 0; i < entries.Count; i++)
         {
-            var bin = bins[i];
-            var token = markOf[(bin.BinCode, bin.Class)];
-            writer.WriteLine($"Category{i + 1}Name={Sanitize(bin.BinCode)}");
-            writer.WriteLine($"Category{i + 1}Mark={token}");
-            writer.WriteLine($"Category{i + 1}Count={bin.Count.ToString(CultureInfo.InvariantCulture)}");
+            var entry = entries[i];
+            writer.WriteLine($"Category{i + 1}Name={entry.Name}");
+            writer.WriteLine($"Category{i + 1}Mark={entry.Mark}");
+            writer.WriteLine($"Category{i + 1}Count={countOf.GetValueOrDefault(entry.SourceCode).ToString(CultureInfo.InvariantCulture)}");
         }
         writer.WriteLine();
 
@@ -93,10 +123,22 @@ public sealed class Wm2MapExportWriter : IWaferMapExportWriter
                 var die = data.DieAt(c, r);
                 cells[c] = die is null
                     ? NonDieMark
-                    : markOf.TryGetValue((die.BinCode, die.Class), out var token) ? token : NonDieMark;
+                    : markOf.TryGetValue(die.BinCode, out var token) ? token : NonDieMark;
             }
             writer.WriteLine($"{(r + 1):D3}={new string(cells)}");
         }
+    }
+
+    /// <summary>分配一个既不是空位标记、也未占用的单字符标记。</summary>
+    private static char AllocateMark(HashSet<string> usedMarks, ref int next)
+    {
+        for (var attempt = 0; attempt < 4096; attempt++)
+        {
+            var candidate = ExportGridSupport.SingleCharMark(next++);
+            if (candidate == NonDieMark) continue;
+            if (usedMarks.Add(candidate.ToString())) return candidate;
+        }
+        throw new InvalidOperationException("可用类别标记已耗尽，无法导出新增 bin");
     }
 
     private static string Sanitize(string value) => value.Replace('\r', ' ').Replace('\n', ' ');

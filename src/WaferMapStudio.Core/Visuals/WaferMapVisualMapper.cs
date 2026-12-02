@@ -35,6 +35,7 @@ public static class WaferMapVisualMapper
                 LotId = map.LotId,
                 Dies = [],
                 CategoryCounts = new Dictionary<DieCategory, int>(),
+                BinCategories = map.BinCategories,
             };
         }
 
@@ -90,6 +91,7 @@ public static class WaferMapVisualMapper
                 : null,
             Dies = grid,
             CategoryCounts = counts,
+            BinCategories = map.BinCategories,
         };
     }
 

@@ -140,10 +140,17 @@ public sealed partial class WaferMapDocumentViewModel : ObservableObject
         ? $"{yield:F2}%"
         : "—";
 
-    /// <summary>按类别统计的一行摘要，如 "Pass 198 · Fail 51 · Marked 4463"。</summary>
-    public string CategorySummary => string.Join(" · ", Visual.CategoryCounts
-        .OrderBy(kv => kv.Key)
-        .Select(kv => $"{kv.Key} {kv.Value}"));
+    /// <summary>
+    /// 按类别统计的一行摘要。文件声明了分类表时（如 wm2 Category1..N），
+    /// 严格按原始顺序显示「名称(标记) 数量」，绝不重命名或重排；
+    /// 其余格式仍按通用语义类别展示，如 "Pass 198 · Fail 51 · Marked 4463"。
+    /// </summary>
+    public string CategorySummary => Visual.BinCategories.Count > 0
+        ? string.Join(" · ", Visual.BinCategories.Select(c =>
+            $"{c.Name}({c.Mark}) {Visual.Dies.Count(d => d.IsRealDie && d.BinCode == c.Mark)}"))
+        : string.Join(" · ", Visual.CategoryCounts
+            .OrderBy(kv => kv.Key)
+            .Select(kv => $"{kv.Key} {kv.Value}"));
 
     public static WaferMapDocumentViewModel Create(ImportOutcome outcome)
     {

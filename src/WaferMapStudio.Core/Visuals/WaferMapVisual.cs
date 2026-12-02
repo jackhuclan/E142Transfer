@@ -33,6 +33,12 @@ public sealed class WaferMapVisual
     /// <summary>完整网格：Columns × Rows，含 Null 空位；行优先（Row 外层、Col 内层）。</summary>
     public required IReadOnlyList<DieVisual> Dies { get; init; }
 
+    /// <summary>
+    /// 文件声明的分类表（wm2 的 Category1..N），按原始顺序；
+    /// 展示图例与导出均据此保真，不按字母/语义重排。未声明分类的格式为空。
+    /// </summary>
+    public IReadOnlyList<NeutralBinCategory> BinCategories { get; init; } = [];
+
     /// <summary>按类别计数（不含 Null 空位则查 <see cref="DieCategory.Null"/> 项）。</summary>
     public required IReadOnlyDictionary<DieCategory, int> CategoryCounts { get; init; }
 

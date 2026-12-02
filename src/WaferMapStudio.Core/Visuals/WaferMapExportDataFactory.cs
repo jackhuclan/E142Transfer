@@ -44,10 +44,18 @@ public static class WaferMapExportDataFactory
         }
 
         // 数量逐颗累加，天然等于明细行数；不取任何导入声明值。
+        // 排序按文件声明的 Category1..N 顺序；文件未声明的 bin 排到末尾，
+        // 不再按 Class / 字母重排，避免展示与导出的分类次序漂移。
+        var declaredOrder = visual.BinCategories
+            .Select((c, index) => (c.Mark, index))
+            .GroupBy(x => x.Mark, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Min(x => x.index), StringComparer.Ordinal);
         var binCounts = groups
             .Select(g => new ExportBinCount(
                 g.Key.Code, g.Key.Class, g.Value.Count, g.Value[0].Description))
-            .OrderBy(b => b.Class)
+            .OrderBy(b => declaredOrder.TryGetValue(b.BinCode, out var order)
+                ? order : int.MaxValue)
+            .ThenBy(b => b.Class)
             .ThenBy(b => b.BinCode, StringComparer.Ordinal)
             .ToArray();
 
@@ -64,6 +72,7 @@ public static class WaferMapExportDataFactory
             Rows = visual.Rows,
             Dies = dies,
             BinCounts = binCounts,
+            BinCategories = visual.BinCategories,
         };
     }
 
