@@ -19,6 +19,11 @@ public enum WaferMapFormat
     SanAnCsv,
     /// <summary>大圭（DG）纯文本测试图谱（题头 Good Bin 声明 + 等长字符网格，逐 die bin 码可多位）。</summary>
     DgTxt,
+    /// <summary>
+    /// Wafer Information TXT 图谱（"============ Wafer Information() ===========" 题头 +
+    /// ROWCT/COLCT/BinN 计数声明 + 等长字符网格，CR-only 换行，'.' 为空位）。
+    /// </summary>
+    WafInfoTxt,
     Klarf,
     Tel,
     Tff,

@@ -38,6 +38,7 @@ public sealed class WaferMapFormatDetector
         new TskDatReader(),
         new Wm2MapReader(),
         new DgTxtMapReader(),
+        new WafInfoTxtReader(),
         new KlarfMapReader());
 
     /// <summary>识别文件应使用的 Reader。</summary>
