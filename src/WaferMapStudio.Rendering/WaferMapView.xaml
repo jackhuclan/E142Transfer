@@ -24,11 +24,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <UserControl.Resources>
-        <!-- 工具栏图标按钮：透明底、悬停浅灰圆角高亮、禁用压灰，图标 Path 跟随 Foreground -->
+        <!-- 工具栏图标按钮：32×32 命中区、8px 间距（8dp rhythm）；透明底、悬停浅灰、禁用压灰 -->
         <Style x:Key="MapToolButton" TargetType="Button">
-            <Setter Property="Width" Value="30" />
-            <Setter Property="Height" Value="30" />
-            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Margin" Value="4,0" />
             <Setter Property="Foreground" Value="#4B5B70" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
@@ -48,7 +48,7 @@
                                 <Setter TargetName="Bd" Property="Background" Value="#D3DDEA" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Foreground" Value="#B6C2D2" />
+                                <Setter Property="Foreground" Value="#8A98AB" />
                                 <Setter Property="Cursor" Value="Arrow" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -57,11 +57,44 @@
             </Setter>
         </Style>
 
-        <!-- 可切换的「模式」按钮（矩形/圆形/标尺）：ToggleButton，选中态用强调色底 + 白字，明确当前处于哪个模式 -->
+        <!-- 带文字的主操作按钮（加载/导出）：图标 + 文字，减少纯图标的发现性成本 -->
+        <Style x:Key="MapPrimaryToolButton" TargetType="Button" BasedOn="{StaticResource MapToolButton}">
+            <Setter Property="Width" Value="Auto" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <StackPanel Orientation="Horizontal">
+                                <ContentPresenter VerticalAlignment="Center" />
+                                <TextBlock Text="{TemplateBinding Tag}" Margin="6,0,0,0"
+                                           FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#E4EAF2" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#D3DDEA" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="#8A98AB" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 可切换的「模式」按钮（标尺）：ToggleButton，选中态用强调色底 + 白字；尺寸与间距对齐主按钮 -->
         <Style x:Key="MapToolToggle" TargetType="ToggleButton">
-            <Setter Property="Width" Value="30" />
-            <Setter Property="Height" Value="30" />
-            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Margin" Value="4,0" />
             <Setter Property="Foreground" Value="#4B5B70" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
@@ -85,7 +118,7 @@
                                 <Setter TargetName="Bd" Property="Background" Value="#2563EB" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Foreground" Value="#B6C2D2" />
+                                <Setter Property="Foreground" Value="#8A98AB" />
                                 <Setter Property="Cursor" Value="Arrow" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -224,8 +257,8 @@
 
                 <Separator Style="{StaticResource MapToolSeparator}" />
 
-                <!-- 加载 / 格式 / 导出 -->
-                <Button Style="{StaticResource MapToolButton}" ToolTip="加载图谱（Ctrl+O）"
+                <!-- 加载 / 格式 / 导出：高频操作带文字标签，降低纯图标的发现性成本 -->
+                <Button Style="{StaticResource MapPrimaryToolButton}" Tag="加载" ToolTip="加载图谱（Ctrl+O）"
                         Click="OnLoadClicked">
                     <Path Width="15" Height="15" Stretch="Uniform"
                           Data="M 1.5,3 L 6.5,3 L 8,4.5 L 13.5,4.5 L 13.5,13 L 1.5,13 Z"
@@ -245,7 +278,7 @@
                 <ComboBox x:Name="FormatCombo" Style="{StaticResource MapFormatCombo}"
                           ToolTip="图谱导入/导出格式"
                           SelectionChanged="OnFormatSelectionChanged" />
-                <Button Style="{StaticResource MapToolButton}" ToolTip="导出图谱（Ctrl+E）"
+                <Button Style="{StaticResource MapPrimaryToolButton}" Tag="导出" ToolTip="导出图谱（Ctrl+E）"
                         Click="OnExportClicked">
                     <Path Width="15" Height="15" Stretch="Uniform"
                           Data="M 7.5,13 L 7.5,4 M 4,7 L 7.5,3.5 L 11,7 M 2.5,13 L 2.5,15 L 12.5,15 L 12.5,13"
@@ -293,24 +326,28 @@
                 <Canvas x:Name="RowRuler" VerticalAlignment="Top" HorizontalAlignment="Left" />
             </Grid>
 
-            <!-- 图例浮层（ShowLegend=false 时隐藏）：亮色半透明白底，叠在地图上仍可读 -->
+            <!-- 图例浮层（ShowLegend=false 时隐藏）：提高底色实度与边框可见度，叠在浅色地图上仍可读 -->
             <Border x:Name="LegendHost" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                     Margin="16,0,0,16" Padding="10,8" CornerRadius="6"
-                    Background="#E6FFFFFF" BorderBrush="#D8E0EA" BorderThickness="1"
+                    Background="#F4FFFFFF" BorderBrush="#C7D2DE" BorderThickness="1"
                     MaxHeight="220" Visibility="Collapsed">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="10" ShadowDepth="1" Opacity="0.12" Color="#334155" />
+                </Border.Effect>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <ItemsControl x:Name="LegendItems">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" Margin="0,2">
                                     <Rectangle Width="12" Height="12" RadiusX="2" RadiusY="2"
-                                               Fill="{Binding Brush}" VerticalAlignment="Center" />
+                                               Fill="{Binding Brush}" Stroke="#C7D2DE" StrokeThickness="0.5"
+                                               VerticalAlignment="Center" />
                                     <TextBlock Text="{Binding Label}" Margin="8,0,0,0"
-                                               FontSize="11.5" Foreground="#1F2937"
+                                               FontSize="12" Foreground="#1F2937"
                                                VerticalAlignment="Center" MaxWidth="220"
                                                TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{Binding CountText}" Margin="8,0,0,0"
-                                               FontSize="11" Foreground="#64748B"
+                                               FontSize="12" Foreground="#5B6B80"
                                                VerticalAlignment="Center" />
                                 </StackPanel>
                             </DataTemplate>

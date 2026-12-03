@@ -42,9 +42,56 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
     [ObservableProperty]
     private bool _isLoading;
 
-    partial void OnSelectedDieChanged(DieVisual? value) =>
-        // 摘要是 SelectedDie 的派生值：点选/取消/换文档后都要让绑定文本跟着刷新
+    /// <summary>
+    /// 图谱点选的 die 在明细表中对应的行（跨层桥接：图谱用 DieVisual，表格用 DieRowViewModel）。
+    /// DataGrid.SelectedItem 双向绑定此属性，实现「点图定位到行 / 点行高亮到图」的联动。
+    /// 按 Col+Row 在当前文档 DieRows 中查找；取消点选或切换文档时为 null。
+    /// </summary>
+    public DieRowViewModel? SelectedDieRow
+    {
+        get
+        {
+            if (SelectedDie is not { } die || SelectedDocument is not { } doc)
+            {
+                return null;
+            }
+
+            foreach (var row in doc.DieRows)
+            {
+                if (row.Col == die.Col && row.Row == die.Row)
+                {
+                    return row;
+                }
+            }
+
+            return null;
+        }
+        set
+        {
+            // 表格 → 图谱方向：由行反查视觉 die，避免 DataGrid 选中态与图谱高亮脱节。
+            if (value is null || SelectedDocument is not { } doc)
+            {
+                SelectedDie = null;
+                return;
+            }
+
+            foreach (var die in doc.Visual.Dies)
+            {
+                if (die.Col == value.Col && die.Row == value.Row)
+                {
+                    SelectedDie = die;
+                    return;
+                }
+            }
+        }
+    }
+
+    partial void OnSelectedDieChanged(DieVisual? value)
+    {
+        // 摘要与联动行都是 SelectedDie 的派生值：点选/取消/换文档后一起刷新。
         OnPropertyChanged(nameof(SelectedDieSummary));
+        OnPropertyChanged(nameof(SelectedDieRow));
+    }
 
     /// <summary>
     /// 选中 die 的完整摘要（两行）：第一行是格位与判定，第二行是物理信息。
@@ -99,6 +146,7 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
             : $"{value.FileName} · {value.FormatName} · {value.Grid} · 良率 {value.YieldText}";
         ExportStatusText = "就绪：选择导出格式后点击「导出当前图谱」。";
         OnPropertyChanged(nameof(CurrentBinSummary));
+        OnPropertyChanged(nameof(SelectedDieRow));
         if (value is not null)
         {
             AddLog("INFO", $"切换到 {value.FileName}（{value.FormatName}，{value.DieCount} die，告警 {value.Issues.Count} 条）");

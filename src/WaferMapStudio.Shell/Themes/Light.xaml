@@ -4,16 +4,23 @@
   组件样式键名与主题无关（中性命名），未来如需回退深色主题只需替换本文件。
 -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
     <!-- ========== 调色板 ========== -->
-    <SolidColorBrush x:Key="WindowBrush" Color="#F5F7FA" />
+    <!--
+      2026-12-03 对比度整改：
+      · TextMuted #8A98AB(≈2.9:1) → #5B6B80(≈5:1)，满足正文 4.5:1；用于时间戳/空态/辅助标签。
+      · Line #D8E0EA → #C7D2DE，卡片与表头边界可见度从 ≈1.1:1 提到 ≈1.6:1。
+      · Window #F5F7FA → #EEF2F7，拉开与白卡明度差，分区不靠阴影也成立。
+    -->
+    <SolidColorBrush x:Key="WindowBrush" Color="#EEF2F7" />
     <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="SurfaceAltBrush" Color="#EFF3F8" />
-    <SolidColorBrush x:Key="LineBrush" Color="#D8E0EA" />
+    <SolidColorBrush x:Key="LineBrush" Color="#C7D2DE" />
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1F2937" />
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#4B5B70" />
-    <SolidColorBrush x:Key="TextMutedBrush" Color="#8A98AB" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#5B6B80" />
     <SolidColorBrush x:Key="AccentBrush" Color="#2563EB" />
     <SolidColorBrush x:Key="AccentSoftBrush" Color="#DBEAFE" />
     <SolidColorBrush x:Key="OkBrush" Color="#16A34A" />
@@ -22,6 +29,22 @@
 
     <FontFamily x:Key="UiFont">Microsoft YaHei UI</FontFamily>
     <FontFamily x:Key="MonoFont">Consolas</FontFamily>
+
+    <!-- ========== 间距与字阶 token（唯一来源，禁止在布局里散写 10/14/18） ========== -->
+    <Thickness x:Key="SpaceXS">4</Thickness>
+    <Thickness x:Key="SpaceS">8</Thickness>
+    <Thickness x:Key="SpaceM">16</Thickness>
+    <Thickness x:Key="SpaceL">24</Thickness>
+    <!-- 主内容区左右 16 / 上下 8：窗口纵向空间优先给图谱与表格 -->
+    <Thickness x:Key="SpaceContent">16,8,16,8</Thickness>
+    <Thickness x:Key="SpaceFooter">16,0,16,16</Thickness>
+
+    <!-- 模数字阶：22 / 15 / 13 / 12 / Mono13，取代原来的 15/12.5/12/11.5 混用 -->
+    <sys:Double x:Key="FontSizePageTitle">22</sys:Double>
+    <sys:Double x:Key="FontSizeTitle">15</sys:Double>
+    <sys:Double x:Key="FontSizeBody">13</sys:Double>
+    <sys:Double x:Key="FontSizeCaption">12</sys:Double>
+    <sys:Double x:Key="FontSizeMono">13</sys:Double>
 
     <!-- ========== 文本 ========== -->
     <!--
@@ -37,27 +60,43 @@
 
     <Style TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
         <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+    </Style>
+
+    <!-- 页面级标题：客户区顶部标题条；区块标题继续用 TitleText（15）。 -->
+    <Style x:Key="PageTitleText" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizePageTitle}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <!-- 结果概览大数字（良率）：22px SemiBold，颜色用 TextPrimary 保证 4.5:1。 -->
+    <Style x:Key="HeroMetricText" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizePageTitle}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
     <Style x:Key="TitleText" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
-        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeTitle}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
     <Style x:Key="CaptionText" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
-        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
     </Style>
 
     <Style x:Key="MonoText" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeMono}" />
     </Style>
 
     <!-- ========== 容器 ========== -->
@@ -66,7 +105,7 @@
         <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="6" />
-        <Setter Property="Padding" Value="14" />
+        <Setter Property="Padding" Value="{StaticResource SpaceM}" />
     </Style>
 
     <!-- ========== 菜单栏 ========== -->
@@ -78,7 +117,7 @@
         <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="4,2" />
     </Style>
@@ -86,7 +125,7 @@
     <Style TargetType="MenuItem">
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
         <Setter Property="Padding" Value="10,6" />
         <Setter Property="Template">
             <Setter.Value>
@@ -130,7 +169,7 @@
     <Style x:Key="DropdownMenuItem" TargetType="MenuItem">
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
         <Setter Property="Padding" Value="10,6" />
         <Setter Property="Template">
             <Setter.Value>
@@ -147,7 +186,8 @@
                                 <ContentPresenter ContentSource="Header"
                                                   HorizontalAlignment="Left" VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="2" Text="{TemplateBinding InputGestureText}"
-                                           Foreground="{StaticResource TextMutedBrush}" FontSize="11.5"
+                                           Foreground="{StaticResource TextMutedBrush}"
+                                           FontSize="{StaticResource FontSizeCaption}"
                                            Margin="24,0,0,0" VerticalAlignment="Center" />
                             </Grid>
                         </Border>
@@ -186,7 +226,7 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="12,6" />
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
@@ -435,7 +475,7 @@
     <Style x:Key="SegmentRadio" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
-        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
@@ -470,7 +510,7 @@
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
@@ -582,7 +622,7 @@
         <Setter Property="CanUserSortColumns" Value="True" />
         <Setter Property="IsReadOnly" Value="True" />
         <Setter Property="SelectionMode" Value="Single" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
         <Setter Property="EnableRowVirtualization" Value="True" />
         <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
@@ -592,7 +632,7 @@
         <Setter Property="Background" Value="{StaticResource SurfaceAltBrush}" />
         <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
-        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
         <Setter Property="Padding" Value="10,7" />
         <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
         <Setter Property="BorderThickness" Value="0,0,1,1" />
