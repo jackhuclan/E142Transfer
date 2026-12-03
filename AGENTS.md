@@ -33,17 +33,14 @@ WaferMap\  （仓库即项目名：多格式晶圆图工具箱）
 
 ## 2. `src/` 的分层与归属规则
 
-依赖方向严格单向。应用层已按功能拆成两个**互不引用**的独立入口，公共逻辑下沉到 `Shell`：
+依赖方向严格单向。应用层为图谱解析单一独立入口（插补算法入口已迁出至外部独立仓库
+InterpolationApp），公共逻辑下沉到 `Shell`：
 
 ```
 WaferMapStudio.App（图谱解析入口）
    ├─► WaferMapStudio.Rendering ─► WaferMapStudio.Core ─► WaferMap
    ├─► WaferMapStudio.ViewModel ─► WaferMapStudio.Core
    │        └─► WaferMapStudio.Motion（硬件契约层 + Interpolation 插补算法库）
-   └─► WaferMapStudio.Shell ─► WaferMapStudio.ViewModel
-
-WaferMapStudio.InterpolationApp（插补算法入口）
-   ├─► WaferMapStudio.ViewModel ─► WaferMapStudio.Motion（Interpolation）
    └─► WaferMapStudio.Shell ─► WaferMapStudio.ViewModel
 ```
 
@@ -58,8 +55,7 @@ WaferMapStudio.InterpolationApp（插补算法入口）
 | `WaferMapStudio.ViewModel` | `net10.0` | 文档/浏览器视图模型、加载与切换编排、解析信息与错误日志 | 引用 `WindowsBase`/WPF（须可跨平台单测）；弹文件对话框（走 `IFileDialogService`） |
 | `WaferMapStudio.Rendering` | `net10.0-windows` | 可复用 `WaferMapView` 控件：Canvas 绘制、Viewbox 自适应、按 pitch 等比格宽/格高、滚轮缩放/拖动平移、点选、图例浮层 | 引用 App 或 ViewModel；持有业务状态；自行推导网格几何 |
 | `WaferMapStudio.Shell` | `net10.0-windows` | 跨入口共享模块：亮色主题 `Themes/Light.xaml`、`FileDialogService`、Host 生命周期 `StudioHost`、共享 DI `AddStudioShell` | 引用任一入口；承载图谱解析/插补业务逻辑 |
-| `WaferMapStudio.App` | `net10.0-windows` (WinExe) | **图谱解析入口**：Host+DI 组装、图谱解析主窗口、浏览器 VM 编排；复用 `Shell` 主题与文件对话框 | 引用 `InterpolationApp`；承载插补逻辑；承载可复用的领域逻辑（应下沉到 Core/ViewModel） |
-| `WaferMapStudio.InterpolationApp` | `net10.0-windows` (WinExe) | **插补算法入口**：独立 Host 装配、插补主窗口与 `InterpolationView`（轨迹绘制）、插补 VM 编排 | 引用 `App`（图谱解析入口）；引用 `Rendering`/`Core`；承载解析逻辑 |
+| `WaferMapStudio.App` | `net10.0-windows` (WinExe) | **图谱解析入口**：Host+DI 组装、图谱解析主窗口、浏览器 VM 编排；复用 `Shell` 主题与文件对话框 | 承载插补界面逻辑（插补入口已迁至外部 InterpolationApp 仓库）；承载可复用的领域逻辑（应下沉到 Core/ViewModel） |
 
 **归属判定顺序**（新代码放哪里）：
 1. 与文件格式/解析/导出写出相关（新增 Reader、导出 Writer、统计格式）→ `WaferMap` 的 `Import/`（`Import/Export/`）；
@@ -68,7 +64,7 @@ WaferMapStudio.InterpolationApp（插补算法入口）
 3. 与 WPF 视觉对象相关、可被其他上位机复用 → `WaferMapStudio.Rendering`；
 4. 只服务界面的状态编排 → `WaferMapStudio.ViewModel`（仅当必须依赖 WPF 类型时才允许留在 App）；
 5. 文件对话框、主题、Host 装配等跨入口共享的宿主能力 → 接口在 `ViewModel/Services`，实现放 `Shell`；
-6. 只服务单一入口的界面与 VM → 放对应入口（`App` = 图谱解析，`InterpolationApp` = 插补），不得放到另一个入口；
+6. 只服务单一入口的界面与 VM → 放对应入口（`App` = 图谱解析）；插补算法相关代码归属外部独立仓库 InterpolationApp，不在本仓库新增；
 7. 只在验收/运维时运行 → `tools/`。
 
 ---

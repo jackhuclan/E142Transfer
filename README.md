@@ -2,9 +2,9 @@
 
 面向 PL 检测上位机的 .NET 10 工具箱：**WaferMap 解析库**把 E142 / G85 / SINF / CSV
 等多格式晶圆图收敛为中性模型，**WaferMapStudio WPF 应用**在其上提供加载、切换、
-渲染、明细与日志的完整 UI。应用按功能拆为两个**相互独立的主程序入口**（图谱解析 /
-插补算法），共享主题与宿主能力，彼此不引用。分层规范见 [AGENTS.md](./AGENTS.md)，
+渲染、明细与日志的完整 UI。分层规范见 [AGENTS.md](./AGENTS.md)，
 领域知识库见 [docs/README.md](./docs/README.md)。
+（插补算法演示入口已迁出为独立仓库 **InterpolationApp**，位于本仓库同级目录之外。）
 
 ## 功能总览
 
@@ -18,7 +18,7 @@
 - CSV 写出适配器与导入门面 `WaferMapImporter`。
 
 **WaferMapStudio 应用（src/WaferMapStudio.*）**
-两个独立入口，互不依赖；共享主题（`WaferMapStudio.Shell`）与 Host 装配：
+图谱解析独立入口；共享主题（`WaferMapStudio.Shell`）与 Host 装配：
 
 - **图谱解析入口**（`WaferMapStudio.App`）：加载 / 多文档切换 / 自动识别（解析错误进日志区，不静默吞错）；
   - 解析信息面板：格式、读取器、网格、**die 尺寸（宽 × 高 µm）**、**物理幅面（mm）**、有效 die / 良品 / 良率、类别分布、Substrate/Device；无步距的文件显示「—」而非伪造 0；
@@ -30,10 +30,6 @@
     不是只改文件名后缀，也不固定用某一种默认格式（用户输入的错误后缀会被强制改成所选格式的后缀）。
     所有数量在导出时从**当前图中展示的 die 重新累计**（不取导入声明、缓存或固定配置），
     新增/删除/筛选/改过的 bin 同步反映；空图谱、无 bin、未知类别与导出失败均有明确提示。
-- **插补算法入口**（`WaferMapStudio.InterpolationApp`）：典型工业场景下拉框（CNC 高速铣削 / 贴片机取放 / 激光切割 / 晶圆检测线扫 / 点胶焊线，
-  选择后自动套用整套参数并立即执行插补）、预设轨迹与 F/A/J、插补周期、弦高误差、前瞻段数参数输入，
-  展示分段限速表、插补指令采样明细、轨迹预览（起点/终点标记）与三环 PID 闭环跟随误差统计；
-  参数非法时给出可读错误提示，不中断程序。
 - 共用：可复用 `WaferMapView` 控件：Canvas 逐格渲染 + Viewbox 自适应，BinCode → 颜色
   （同类别不同码 = 同色系不同深浅），参考 die 虚线高亮，点选双向绑定，颜色图例浮层；
 - 网格按 die 步距等比绘制：两轴共用同一套「像素/µm」换算（`GridMetrics`），
@@ -49,7 +45,6 @@ dotnet build WaferMap.slnx -c Release          # 0 警告 0 错误
 dotnet test WaferMap.slnx                       # xunit（5 个测试工程，134 项）
 dotnet run --project tests/WaferMap.SelfTest    # 解析库自检（全部 OK）
 dotnet run --project src/WaferMapStudio.App                 # 启动「图谱解析」入口
-dotnet run --project src/WaferMapStudio.InterpolationApp    # 启动「插补算法」入口
 dotnet run --project tools/WaferMap.RealSampleCheck -- <wafer-map 文件路径>
 ```
 
@@ -64,8 +59,7 @@ src/WaferMapStudio.Motion/        运动控制契约层 + 插补算法库（Inte
 src/WaferMapStudio.ViewModel/     浏览器/文档 VM、插补演示 VM、IFileDialogService 接口
 src/WaferMapStudio.Rendering/     WaferMapView 可复用控件
 src/WaferMapStudio.Shell/         共享模块：亮色主题（Themes/Light.xaml）、文件对话框、Host 生命周期
-src/WaferMapStudio.App/           图谱解析独立入口（WinExe）
-src/WaferMapStudio.InterpolationApp/  插补算法独立入口（WinExe）
+src/WaferMapStudio.App/           图谱解析独立入口（WinExe；插补算法入口已迁出为独立仓库 InterpolationApp）
 tests/WaferMap.SelfTest/      解析库自检程序
 tests/WaferMapStudio.*.Tests/     xunit 单测
 tools/WaferMap.RealSampleCheck/      真实样本端到端验收工具
@@ -76,8 +70,8 @@ docs/                             领域知识库（点墨 → bin → E142 → 
 
 依赖方向（单向）：
 `App ─► Rendering ─► Core ─► WaferMap`，`App ─► ViewModel ─► Core`，`ViewModel ─► Motion（含插补算法库）`；
-`App ─► Shell`、`InterpolationApp ─► Shell`、`InterpolationApp ─► ViewModel`，
-`Shell ─► ViewModel`（共享主题、文件对话框、Host 装配）。两个入口之间无任何引用。
+`App ─► Shell`，`Shell ─► ViewModel`（共享主题、文件对话框、Host 装配）。
+插补算法演示入口为外部独立仓库 InterpolationApp（自包含算法库与主题，不依赖本仓库）。
 
 ## 解析库 Schema 依据（SEMI E142）
 
