@@ -17,6 +17,8 @@ public enum WaferMapFormat
     Wm2,
     /// <summary>湖北三安 CSV 测试图谱（元数据区 + TEST/BIN/量测/PosX/PosY/POLAR 逐 die 节点记录）。</summary>
     SanAnCsv,
+    /// <summary>大圭（DG）纯文本测试图谱（题头 Good Bin 声明 + 等长字符网格，逐 die bin 码可多位）。</summary>
+    DgTxt,
     Klarf,
     Tel,
     Tff,
