@@ -1,5 +1,3 @@
-using WaferMapStudio.Motion.Interpolation;
-
 // 全部参数严格沿用前文：
 // 周期：插补 2 ms / 位置环 1 ms / 速度环 0.5 ms / 电流环 0.1 ms
 // 时间律：F=100 mm/s，A=500 mm/s²，J=5000 mm/s³；弦高误差 0.01 mm；前瞻 4 段

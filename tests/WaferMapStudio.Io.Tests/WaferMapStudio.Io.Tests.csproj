@@ -12,8 +12,4 @@
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\..\src\WaferMapStudio.Io\WaferMapStudio.Io.csproj" />
-  </ItemGroup>
-
 </Project>
