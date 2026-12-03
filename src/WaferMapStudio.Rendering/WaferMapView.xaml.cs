@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using WaferMapStudio.Core.Interaction;
 using WaferMapStudio.Core.Visuals;
@@ -32,11 +33,14 @@ public sealed class LegendItemView
 /// <see cref="Palette"/>（配色）；点选结果通过 <see cref="SelectedDie"/> 依赖属性
 /// 双向暴露，宿主 XAML 可直接 <c>SelectedDie="{Binding SelectedDie, Mode=TwoWay}"</c>。
 ///
-/// 交互：滚轮缩放（以鼠标位置为锚点，1.0 = 适应视口，上限见 <see cref="MaxZoom"/>）、
-/// 放大后中键/右键拖动平移、左键点选 die。几何计算在
+/// 渲染策略——整张网格一次性画进一张冻结位图（RenderTargetBitmap），由单个 Image 呈现：
+/// 数万格子的图谱不再逐格创建 WPF Shape（此前 3 万格 ≈ 3 万个 Rectangle，布局/命中测试
+/// 会把 UI 线程拖到无响应）。die 点选改为按鼠标坐标反算格位，悬停提示动态生成，
+/// 选中高亮用单个叠加描边框表示。几何计算在
 /// <see cref="ViewportZoom"/>（Core，可单测），本类只负责把结果写进变换。
 ///
-/// 工具栏（控件自带，不依赖外部主题）：
+/// 交互：滚轮缩放（以鼠标位置为锚点，1.0 = 适应视口，上限见 <see cref="MaxZoom"/>）、
+/// 放大后中键/右键拖动平移、左键点选 die。工具栏（控件自带，不依赖外部主题）：
 /// <list type="bullet">
 /// <item>放大 / 缩小 —— 作用于当前画布（以视口中心为锚点步进缩放）。</item>
 /// <item>矩形 / 圆形 —— 点击即在图谱可视区中心新增一个标注图形（矩形/圆形），
@@ -89,10 +93,43 @@ public partial class WaferMapView : UserControl
     /// <summary>最近一次 Rebuild 计算出的网格几何，供标尺/标注换算复用。</summary>
     private GridMetrics _grid;
 
+    /// <summary>
+    /// die 图层位图边长上限（像素）：网格像素尺寸超过该值时按比例缩小绘制，
+    /// 显示时由 Image 等比拉伸回画布尺寸（视觉不变，仅放大后略糊），防巨型网格内存爆炸。
+    /// 4096² × 4B ≈ 67MB 是内存上界，典型图谱（数百格）远小于此。
+    /// </summary>
+    private const double MaxBitmapEdge = 4096.0;
+
+    /// <summary>选中高亮框的 Tag 标记，与标注图形（AnnotationTag）区分。</summary>
+    private const string SelectionOverlayTag = "SelectionOverlay";
+
+    /// <summary>die 图层位图（整张网格一次性渲染，替代逐格 Shape）。</summary>
+    private readonly Image _dieImage;
+
+    /// <summary>动态 die 提示：悬停时按坐标反算 die 再更新内容，替代每格常驻 ToolTip。</summary>
+    private readonly ToolTip _dieTip;
+
+    /// <summary>选中 die 的高亮描边框（单个叠加元素，替代遍历全部子元素刷描边）。</summary>
+    private readonly Rectangle _selectionOverlay;
+
     public WaferMapView()
     {
         InitializeComponent();
         _accentBrush = FrozenBrush(AccentHex);
+
+        _dieImage = new Image { Cursor = Cursors.Hand, Stretch = Stretch.Fill };
+        _dieTip = new ToolTip();
+        ToolTipService.SetToolTip(_dieImage, _dieTip);
+        _dieImage.ToolTipOpening += OnDieToolTipOpening;
+
+        _selectionOverlay = new Rectangle
+        {
+            Stroke = _accentBrush,
+            StrokeThickness = 2,
+            IsHitTestVisible = false,
+            Tag = SelectionOverlayTag,
+            Visibility = Visibility.Collapsed,
+        };
 
         MouseLeftButtonUp += OnMouseLeftButtonUp;
         MouseWheel += OnMouseWheel;
@@ -371,39 +408,19 @@ public partial class WaferMapView : UserControl
 
         var cellW = _grid.CellWidth;
         var cellH = _grid.CellHeight;
-        // die 间留缝隙便于区分相邻同色格（缝隙对称内缩）；极端窄格下不出现 0/负宽度
-        var gapX = Math.Min(1.0, cellW * 0.25);
-        var gapY = Math.Min(1.0, cellH * 0.25);
-        var rectW = Math.Max(cellW - gapX, 0.1);
-        var rectH = Math.Max(cellH - gapY, 0.1);
-        var radius = Math.Min(1.5, Math.Min(rectW, rectH) / 3);
 
+        // die 图层：整张网格一次性画进冻结位图，单个 Image 呈现。
+        // 大图谱（数万格）不再逐格创建 Rectangle——那是界面加载无响应的根源之一。
         var palette = EffectivePalette;
-        var nullBrush = FrozenBrush(BinColorPalette.CategoryColor(DieCategory.Null).ToHex());
-
-        foreach (var die in map.Dies)
-        {
-            var rect = new Rectangle
-            {
-                Width = rectW,
-                Height = rectH,
-                RadiusX = radius,
-                RadiusY = radius,
-                Fill = die.Category == DieCategory.Null
-                    ? nullBrush
-                    : FrozenBrush(palette.ColorOf(die).ToHex()),
-                StrokeThickness = 0,
-                Tag = die,
-                Cursor = Cursors.Hand,
-                ToolTip = BuildTooltip(die),
-            };
-
-            Canvas.SetLeft(rect, die.Col * cellW + gapX / 2);
-            Canvas.SetTop(rect, die.Row * cellH + gapY / 2);
-            MapCanvas.Children.Add(rect);
-        }
+        MapCanvas.Children.Add(_dieImage);
+        RenderDieLayer(map, palette, _grid);
 
         MarkReferenceDie(map, cellW, cellH);
+
+        // 选中高亮框叠在 die 位图之上；Rebuild 已清空选中态，先隐藏，末尾统一恢复
+        _selectionOverlay.Visibility = Visibility.Collapsed;
+        MapCanvas.Children.Add(_selectionOverlay);
+
         RebuildLegend(map, palette);
         UpdateLegendVisibility();
         RebuildRulers(map.Columns, map.Rows, cellW, cellH);
@@ -424,6 +441,84 @@ public partial class WaferMapView : UserControl
             _selectedDie = SelectedDie;
             HighlightSelected(SelectedDie);
         }
+    }
+
+    /// <summary>
+    /// 整张网格一次性渲染进一张冻结位图（RenderTargetBitmap），由 <see cref="_dieImage"/> 呈现。
+    ///
+    /// 视觉保真：落格公式（格位 × 格宽/高 + 对称内缩缝隙）、圆角、Null 空位浅灰、
+    /// bin 配色（<see cref="BinColorPalette.ColorOf"/>，缓存去重）与旧版逐格 Rectangle 完全一致。
+    ///
+    /// 性能：数万格只有一次 DrawingContext 绘制 + 一次位图栅格化（数十毫秒级），
+    /// 之后画布上只有 1 个 Image 元素；位图 Freeze 后不再参与布局/命中测试开销。
+    /// 网格像素尺寸超过 <see cref="MaxBitmapEdge"/> 时等比缩小位图，Image 拉伸回画布尺寸。
+    /// </summary>
+    private void RenderDieLayer(WaferMapVisual map, BinColorPalette palette, GridMetrics grid)
+    {
+        var cellW = grid.CellWidth;
+        var cellH = grid.CellHeight;
+
+        // die 间留缝隙便于区分相邻同色格（缝隙对称内缩）；极端窄格下不出现 0/负宽度
+        var gapX = Math.Min(1.0, cellW * 0.25);
+        var gapY = Math.Min(1.0, cellH * 0.25);
+        var rectW = Math.Max(cellW - gapX, 0.1);
+        var rectH = Math.Max(cellH - gapY, 0.1);
+        var radius = Math.Min(1.5, Math.Min(rectW, rectH) / 3);
+
+        // 巨型网格防内存爆炸：位图边长封顶，超出按比例缩小，显示时由 Image 等比拉伸
+        var scale = Math.Min(1.0, MaxBitmapEdge / Math.Max(grid.Width, grid.Height));
+        var pixelW = Math.Max(1, (int)Math.Ceiling(grid.Width * scale));
+        var pixelH = Math.Max(1, (int)Math.Ceiling(grid.Height * scale));
+
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            if (scale < 1.0)
+            {
+                dc.PushTransform(new ScaleTransform(scale, scale));
+            }
+
+            var nullBrush = FrozenBrush(BinColorPalette.CategoryColor(DieCategory.Null).ToHex());
+            var brushCache = new Dictionary<string, SolidColorBrush>(StringComparer.Ordinal);
+
+            foreach (var die in map.Dies)
+            {
+                SolidColorBrush brush;
+                if (die.Category == DieCategory.Null)
+                {
+                    brush = nullBrush;
+                }
+                else
+                {
+                    var hex = palette.ColorOf(die).ToHex();
+                    if (!brushCache.TryGetValue(hex, out var cached))
+                    {
+                        cached = FrozenBrush(hex);
+                        brushCache[hex] = cached;
+                    }
+
+                    brush = cached;
+                }
+
+                dc.DrawRoundedRectangle(
+                    brush, null,
+                    new Rect(die.Col * cellW + gapX / 2, die.Row * cellH + gapY / 2, rectW, rectH),
+                    radius, radius);
+            }
+
+            if (scale < 1.0)
+            {
+                dc.Pop();
+            }
+        }
+
+        var bitmap = new RenderTargetBitmap(pixelW, pixelH, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        bitmap.Freeze(); // 一次性静态图层：冻结后布局/渲染/命中测试零参与，可安全共享
+
+        _dieImage.Source = bitmap;
+        _dieImage.Width = grid.Width;
+        _dieImage.Height = grid.Height;
     }
 
     private void MarkReferenceDie(WaferMapVisual map, double cellW, double cellH)
@@ -764,9 +859,9 @@ public partial class WaferMapView : UserControl
             return;
         }
 
-        // 左键点空白处（既非标注图形、也非 die）→ 取消标注选中
+        // 左键点空白处（非标注图形、非 die 位图图层）→ 取消标注选中
         if (e.ChangedButton == MouseButton.Left && HasMap &&
-            e.OriginalSource is not Shape)
+            e.OriginalSource is not Shape && !ReferenceEquals(e.OriginalSource, _dieImage))
         {
             SelectAnnotation(null);
         }
@@ -943,14 +1038,26 @@ public partial class WaferMapView : UserControl
 
     private void OnMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        // 标注图形（Tag 为 AnnotationTag 字符串）与 die（Tag 为 DieVisual）互斥，
-        // 这里只处理 die 点选；标注图形的选中/拖拽已在 Preview 阶段接管
-        if (e.OriginalSource is not Shape { Tag: DieVisual die })
+        // 标注图形（Tag 为 AnnotationTag 字符串）与 die 互斥：
+        // 标注的选中/拖拽已在 Preview 阶段接管，这里只处理 die 点选，且只认位图图层
+        if (e.OriginalSource is Shape { Tag: string tag } && tag == AnnotationTag)
         {
             return;
         }
 
-        // 同一格再次点击 = 取消选中；写入 DP 会触发 HighlightSelected
+        if (!ReferenceEquals(e.OriginalSource, _dieImage))
+        {
+            return;
+        }
+
+        // 位图图层不再是逐格 Shape，die 由鼠标坐标反算；同一格再次点击 = 取消选中
+        var die = DieAt(e);
+        if (die is null)
+        {
+            return;
+        }
+
+        // 写入 DP 会触发 HighlightSelected
         SelectedDie = _selectedDie == die ? null : die;
     }
 
@@ -958,33 +1065,19 @@ public partial class WaferMapView : UserControl
     {
         _selectedDie = die;
 
-        // 只清 die 矩形的高亮描边；标注图形（Tag 为字符串）与参考 die 标记（IsHitTestVisible=false）不动
-        foreach (var child in MapCanvas.Children.OfType<Rectangle>())
+        // 高亮 = 移动单个叠加描边框到目标格位（不再遍历全部子元素刷描边）
+        if (die is null || Map is not { } map || _grid.CellWidth <= 0 || _grid.CellHeight <= 0 ||
+            die.Col < 0 || die.Col >= map.Columns || die.Row < 0 || die.Row >= map.Rows)
         {
-            if (child.Tag is DieVisual && child.IsHitTestVisible && child.StrokeThickness > 0)
-            {
-                child.Stroke = null;
-                child.StrokeThickness = 0;
-            }
-        }
-
-        if (die is null)
-        {
+            _selectionOverlay.Visibility = Visibility.Collapsed;
             return;
         }
 
-        var target = MapCanvas.Children
-            .OfType<Rectangle>()
-            .FirstOrDefault(r => ReferenceEquals(r.Tag, die));
-        if (target is null)
-        {
-            return;
-        }
-
-        target.Stroke = _accentBrush;
-        target.StrokeThickness = 2;
-        Panel.SetZIndex(target, 10);
-        target.BringIntoView();
+        _selectionOverlay.Width = _grid.CellWidth;
+        _selectionOverlay.Height = _grid.CellHeight;
+        Canvas.SetLeft(_selectionOverlay, die.Col * _grid.CellWidth);
+        Canvas.SetTop(_selectionOverlay, die.Row * _grid.CellHeight);
+        _selectionOverlay.Visibility = Visibility.Visible;
     }
 
     private static string BuildTooltip(DieVisual die) =>
@@ -992,6 +1085,55 @@ public partial class WaferMapView : UserControl
             ? $"空位 (C{die.Col}, R{die.Row})"
             : $"C{die.Col}, R{die.Row}  |  Bin {die.BinCode}  |  {die.Category}"
               + (string.IsNullOrEmpty(die.Description) ? string.Empty : $"  |  {die.Description}");
+
+    // ========== die 命中（位图图层的坐标反算） ==========
+
+    /// <summary>按鼠标事件位置反算 die：位图图层不再是逐格 Shape，点选与提示都走坐标换算。</summary>
+    private DieVisual? DieAt(MouseEventArgs e)
+    {
+        if (Map is not { } map)
+        {
+            return null;
+        }
+
+        return DieAtPoint(e.GetPosition(MapCanvas), map);
+    }
+
+    /// <summary>
+    /// 画布坐标 → die：列 = X / 格宽、行 = Y / 格高（与位图渲染的落格公式一致）。
+    /// 越界返回 null；格位行列取上限钳制，避免浮点误差把最右/最下格丢掉。
+    /// </summary>
+    private DieVisual? DieAtPoint(Point point, WaferMapVisual map)
+    {
+        if (point.X < 0 || point.Y < 0 ||
+            point.X >= MapCanvas.Width || point.Y >= MapCanvas.Height ||
+            _grid.CellWidth <= 0 || _grid.CellHeight <= 0)
+        {
+            return null;
+        }
+
+        var col = Math.Min((int)(point.X / _grid.CellWidth), map.Columns - 1);
+        var row = Math.Min((int)(point.Y / _grid.CellHeight), map.Rows - 1);
+        if (col < 0 || row < 0)
+        {
+            return null;
+        }
+
+        return map.Dies[row * map.Columns + col];
+    }
+
+    /// <summary>悬停提示动态生成：Tooltip 打开瞬间按当前鼠标位置反算 die，替代每格常驻字符串。</summary>
+    private void OnDieToolTipOpening(object sender, ToolTipEventArgs e)
+    {
+        if (Map is not { } map)
+        {
+            _dieTip.Content = null;
+            return;
+        }
+
+        var die = DieAtPoint(Mouse.GetPosition(MapCanvas), map);
+        _dieTip.Content = die is null ? null : BuildTooltip(die);
+    }
 
     private static SolidColorBrush FrozenBrush(string hex)
     {
