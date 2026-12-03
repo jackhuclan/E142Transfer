@@ -144,8 +144,12 @@
                                   Style="{StaticResource AppDataGrid}"
                                   ColumnHeaderStyle="{StaticResource AppDataGridColumnHeader}"
                                   RowStyle="{StaticResource AppDataGridRow}"
-                                  CellStyle="{StaticResource AppDataGridCell}"
-                                  FrozenColumnCount="2">
+                                  CellStyle="{StaticResource AppDataGridCell}">
+                            <!--
+                              注意：不得设置 FrozenColumnCount——WPF DataGrid 一旦使用冻结列，
+                              行虚拟化会被整体禁用，数万 die 的明细表会在布局阶段把 UI 线程卡死。
+                              行虚拟化来自主题 AppDataGrid 样式（EnableRowVirtualization + Recycling）。
+                            -->
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Col" Binding="{Binding Col}" />
                                 <DataGridTextColumn Header="Row" Binding="{Binding Row}" />

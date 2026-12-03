@@ -112,22 +112,23 @@ public sealed class WaferMapBrowserViewModelTests : IDisposable
     }
 
     [Fact]
-    public void OpenFile_WithPickedPath_LoadsDocument()
+    public async Task OpenFile_WithPickedPath_LoadsDocument()
     {
         var path = WriteCsv("picked.csv", "0,0,1,PASS");
         var browser = new WaferMapBrowserViewModel(new StubDialog(path));
 
-        browser.OpenFileCommand.Execute(null);
+        // 加载已异步化（解析在后台线程执行）：必须等待命令完成，否则断言时文档尚未生成
+        await browser.OpenFileCommand.ExecuteAsync(null);
 
         Assert.Single(browser.Documents);
     }
 
     [Fact]
-    public void OpenFile_CancelledByUser_DoesNothing()
+    public async Task OpenFile_CancelledByUser_DoesNothing()
     {
         var browser = new WaferMapBrowserViewModel(new StubDialog(null));
 
-        browser.OpenFileCommand.Execute(null);
+        await browser.OpenFileCommand.ExecuteAsync(null);
 
         Assert.Empty(browser.Documents);
         Assert.Empty(browser.Logs);

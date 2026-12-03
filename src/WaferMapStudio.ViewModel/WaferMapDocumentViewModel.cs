@@ -80,10 +80,16 @@ public sealed partial class WaferMapDocumentViewModel : ObservableObject
         Palette = palette;
         FileName = Path.GetFileName(visual.SourcePath);
 
+        // 关键：先在 List 上构建全部行，再一次交给 ObservableCollection 构造器。
+        // 大图谱（如 30,218 die 的 KLARF）逐条 Add 会触发 3 万次 CollectionChanged；
+        // 整段构建在后台线程执行（LoadFileAsync 的 Task.Run 内），此时绑定尚未建立，安全。
+        var rows = new List<DieRowViewModel>(visual.Dies.Count);
         foreach (var die in visual.Dies)
         {
-            DieRows.Add(new DieRowViewModel(die, visual.StepSizeX, visual.StepSizeY));
+            rows.Add(new DieRowViewModel(die, visual.StepSizeX, visual.StepSizeY));
         }
+
+        DieRows = new ObservableCollection<DieRowViewModel>(rows);
 
         foreach (var issue in outcome.Map.Issues)
         {
@@ -108,7 +114,7 @@ public sealed partial class WaferMapDocumentViewModel : ObservableObject
 
     public string ReaderName => Outcome.Reader.GetType().Name;
 
-    public ObservableCollection<DieRowViewModel> DieRows { get; } = [];
+    public ObservableCollection<DieRowViewModel> DieRows { get; }
 
     /// <summary>解析告警（同一份文件在数据网格与日志区都会露出）。</summary>
     public ObservableCollection<LogEntryViewModel> Issues { get; } = [];

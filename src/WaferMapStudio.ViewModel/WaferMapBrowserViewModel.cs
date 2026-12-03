@@ -37,6 +37,10 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
     [ObservableProperty]
     private DieVisual? _selectedDie;
 
+    /// <summary>正在解析文件：加载期间状态栏显示「解析中…」，并阻止并发加载。</summary>
+    [ObservableProperty]
+    private bool _isLoading;
+
     partial void OnSelectedDieChanged(DieVisual? value) =>
         // 摘要是 SelectedDie 的派生值：点选/取消/换文档后都要让绑定文本跟着刷新
         OnPropertyChanged(nameof(SelectedDieSummary));
@@ -287,9 +291,9 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
         }
     }
 
-    /// <summary>弹出文件对话框并加载（工具栏「打开」按钮入口）。</summary>
+    /// <summary>弹出文件对话框并加载（工具栏「打开」按钮入口）。AsyncRelayCommand 运行期间不接受重复执行。</summary>
     [RelayCommand]
-    private void OpenFile()
+    private async Task OpenFile()
     {
         var path = _fileDialog.PickWaferMapFile();
         if (string.IsNullOrWhiteSpace(path))
@@ -297,14 +301,23 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
             return;
         }
 
-        LoadFile(path);
+        await LoadFileAsync(path);
     }
 
     /// <summary>
-    /// 加载指定文件。失败只记日志不抛异常——查看器不能因为一份坏文件崩溃，
+    /// 同步加载入口（测试与工具脚本用）：内部直接等待异步流程。
+    /// UI 线程请勿调用本方法——大图谱的解析会阻塞调用线程，应走
+    /// <see cref="OpenFileCommand"/> 或 <see cref="LoadFileAsync"/>。
+    /// </summary>
+    public void LoadFile(string path) => LoadFileAsync(path).GetAwaiter().GetResult();
+
+    /// <summary>
+    /// 加载指定文件（异步）。解析与视觉模型/DieRows 构建全部在后台线程执行，
+    /// 期间状态栏显示「解析中…」、UI 保持可响应——数万 die 的图谱不再把界面拖到无响应。
+    /// 失败只记日志不抛异常——查看器不能因为一份坏文件崩溃，
     /// 也不该静默吞掉：错误必须出现在日志区。
     /// </summary>
-    public void LoadFile(string path)
+    public async Task LoadFileAsync(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
@@ -315,18 +328,29 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
             return;
         }
 
+        if (IsLoading)
+        {
+            return; // 上一次解析尚未完成，忽略并发请求
+        }
+
+        IsLoading = true;
+        StatusText = $"解析中… {Path.GetFileName(path)}";
         try
         {
-            var importer = new WaferMapImporter();
-            var outcome = importer.Import(path);
-            var document = WaferMapDocumentViewModel.Create(outcome);
+            // 重活全部下放后台线程：文件解析（单遍扫描）+ 完整网格视觉模型 + 3 万行明细构建
+            var (imported, document) = await Task.Run(() =>
+            {
+                var imported = new WaferMapImporter().Import(path);
+                var document = WaferMapDocumentViewModel.Create(imported);
+                return (imported, document);
+            });
 
             ReuseOrAdd(document);
             SelectedDocument = document;
             AddLog("INFO", $"已加载 {document.FileName}：{document.FormatName}，"
                 + $"{document.Grid}，有效 die {document.DieCount}，良品 {document.GoodDieCount}");
 
-            foreach (var issue in outcome.Map.Issues)
+            foreach (var issue in imported.Map.Issues)
             {
                 AddLog(issue.IsWarning ? "WARN" : "ERROR", $"{document.FileName}: [{issue.Code}] {issue.Message}");
             }
@@ -340,6 +364,10 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
             // 且日志区没有任何提示，正是「加载后空白」的根因。
             AddLog("ERROR", $"解析失败：{Path.GetFileName(path)} · {ex.Message}");
             StatusText = "加载失败";
+        }
+        finally
+        {
+            IsLoading = false;
         }
     }
 
