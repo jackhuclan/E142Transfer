@@ -169,6 +169,31 @@ public sealed class NeutralWaferMap
     private readonly List<NeutralTransfer> _transfers = [];
     public IReadOnlyList<NeutralTransfer> Transfers => _transfers;
 
+    /// <summary>
+    /// die 附加属性列名，列顺序与 <see cref="DieAttributeValues"/> 中每个数组的下标一一对应。
+    /// 仅支持逐 die 属性的格式会填充（如三安 CSV 的 TEST/BIN CODE/POLAR/量测列）；
+    /// 其他格式为空列表，消费方必须先判空。
+    /// </summary>
+    private readonly List<string> _dieAttributeColumns = [];
+    public IReadOnlyList<string> DieAttributeColumns => _dieAttributeColumns;
+
+    public void SetDieAttributeColumns(IReadOnlyList<string> columns)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+        _dieAttributeColumns.Clear();
+        _dieAttributeColumns.AddRange(columns);
+    }
+
+    private readonly Dictionary<(int X, int Y), string[]> _dieAttributeValues = [];
+
+    /// <summary>按 (X,Y) 取 die 属性值数组（列顺序同 <see cref="DieAttributeColumns"/>）。</summary>
+    public IReadOnlyDictionary<(int X, int Y), string[]> DieAttributeValues => _dieAttributeValues;
+
+    public void SetDieAttributes(int x, int y, string[] values) => _dieAttributeValues[(x, y)] = values;
+
+    public bool TryGetDieAttributes(int x, int y, out string[]? values) =>
+        _dieAttributeValues.TryGetValue((x, y), out values);
+
     private readonly List<NeutralDefect> _defects = [];
 
     /// <summary>缺陷明细（仅缺陷清单类格式会填充，如 KLARF）。</summary>

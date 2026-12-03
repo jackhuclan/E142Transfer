@@ -15,6 +15,8 @@ public enum WaferMapFormat
     TskDat,
     /// <summary>天通 Bump Bonder .wm2 文本图谱（INI 头 + [BinList] 逐字符类别网格）。</summary>
     Wm2,
+    /// <summary>湖北三安 CSV 测试图谱（元数据区 + TEST/BIN/量测/PosX/PosY/POLAR 逐 die 节点记录）。</summary>
+    SanAnCsv,
     Klarf,
     Tel,
     Tff,

@@ -608,6 +608,51 @@ public static class ImportChecks
             {
                 Check(true, "非 WM2 内容不会被误识别（不靠扩展名猜）");
             }
+
+            // ---------- 12. 三安 CSV（节点-属性图谱：元数据区 + 逐 die 记录） ----------
+            var sanan = Path.Combine(dir, "sanan.csv");
+            File.WriteAllLines(sanan,
+            [
+                "FileID,",
+                "TestTime,2026-11-24 20:40,",
+                "FileName,26A09C401-07,",
+                "DeviceNumber,DEV-01,",
+                "",
+                "TEST,BIN,BIN CODE,A,B,C,PosX,PosY,POLAR",
+                "1,202,,0,0,0,-211,274,6",
+                "2,32,,0,0,0,-211,273,5",
+                "3,202,,0,0,0,-210,274,4",
+            ]);
+            var sananProbed = importer.Probe(sanan);
+            Check(sananProbed.Format == WaferMapFormat.SanAnCsv && sananProbed.Score >= 0.97,
+                $"三安 CSV 自动识别（置信度 {sananProbed.Score:F2}）");
+            var sananOutcome = importer.Import(sanan);
+            Check(sananOutcome.Map.Dies.Count == 3, "三安 CSV die 数 = 3");
+            Check(sananOutcome.Map.GetDie(0, 1)?.BinCode == "202", "三安 CSV 负坐标平移后 bin 对位");
+            Check(sananOutcome.Map.BinDefinitions.Count == 2, "三安 CSV bin 定义表 = 2");
+            Check(sananOutcome.Map.DieAttributeColumns.SequenceEqual(new[]
+                {
+                    "TEST", "BIN CODE", "A", "B", "C", "POLAR",
+                }),
+                "三安 CSV 属性列（单组 A/B/C 不编号，多组自动编号）");
+            Check(sananOutcome.Map.TryGetDieAttributes(0, 1, out var sananAttrs) &&
+                  sananAttrs is not null && sananAttrs[^1] == "6",
+                "三安 CSV die 属性值（POLAR=6）");
+            Check(sananOutcome.Map.SubstrateId == "26A09C401-07" &&
+                  sananOutcome.Map.DeviceId == "DEV-01",
+                "三安 CSV 元数据 → SubstrateId / DeviceId");
+            Check(sananOutcome.Map.Issues.Any(i => i.Code == "SANAN_NO_EDGES") &&
+                  sananOutcome.Map.Issues.Any(i => i.Code == "SANAN_NO_BIN_CLASS") &&
+                  sananOutcome.Map.Issues.Any(i => i.Code == "SANAN_COORD_SHIFT"),
+                "三安 CSV 无边 / 无 bin 类别 / 坐标平移告警");
+
+            // 缺必需列：自动识别层置信度为 0 不认领，显式 Reader 直读时给出精确错误
+            var sananBad = Path.Combine(dir, "sanan-bad.csv");
+            File.WriteAllLines(sananBad, ["TEST,BIN,BIN CODE,POLAR", "1,202,,6"]);
+            var badSanan = new SanAnCsvReader().Read(sananBad);
+            Check(badSanan.Issues.Any(i => i.Code == "SANAN_MISSING_COLUMN" && !i.IsWarning) &&
+                  badSanan.Dies.Count == 0,
+                "三安 CSV 缺 PosX/PosY 列报错且不产生 die");
         }
         finally
         {

@@ -31,6 +31,7 @@ public sealed class WaferMapFormatDetector
     /// <summary>默认 Reader 集合。新增格式时在这里注册。</summary>
     public static WaferMapFormatDetector CreateDefault() => new(
         new E142MapReader(),
+        new SanAnCsvReader(),
         new XyBinCsvReader(),
         new SinfMapReader(),
         new G85MapReader(),

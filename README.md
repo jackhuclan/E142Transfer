@@ -12,6 +12,7 @@
 - 多格式 Reader（自动识别 + 置信度打分）：SEMI E142（含 TransferMap 追溯段）、
   SEMI G85-1101（Amkor/Camtek OQA）、SINF（hex bin / BCEQU / 3-Digit / 1-based 修正）、
   TSK 探针台二进制 DAT（含配对 .XTR bin 表）、KLARF 缺陷清单（AOI，die 图无 bin 由缺陷聚合）、
+  天通 Bump Bonder WM2、湖北三安 CSV 测试图谱（节点-属性：TEST/BIN/POLAR/量测列 + PosX/PosY，die 属性可配置保留）、
   CSV/XYBin；
 - 中性模型 `NeutralWaferMap`（die 阵列 + BinCode 定义表 + Transfer + 缺陷明细 `NeutralDefect` + 解析告警）；
 - E142 TransferMap 解析/生成、坐标归一化、3D 堆叠反查；
