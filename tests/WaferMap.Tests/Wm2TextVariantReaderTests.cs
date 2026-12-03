@@ -353,7 +353,11 @@ public sealed class Wm2TextVariantReaderTests : IDisposable
     [Fact]
     public void Read_MissingCategoryMark_ShouldSkipCategoryAndWarn()
     {
-        var sample = TttxtSample.Replace("Category2Mark=C\n", "", StringComparison.Ordinal);
+        // 关键：先归一化换行再删行。源码被检出为 CRLF（Windows runner / autocrlf）时
+        // raw string 字面量含 \r\n，直接按 "\n" 匹配删不掉目标行，导致断言环境相关失败。
+        var sample = TttxtSample
+            .Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace("Category2Mark=C\n", "", StringComparison.Ordinal);
         var path = WriteFile("cat.txt", sample);
         var map = new Wm2MapReader().Read(path);
 
