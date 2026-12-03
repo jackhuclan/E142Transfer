@@ -1,0 +1,79 @@
+name: CI
+
+# 提交/PR 校验：windows runner 构建（WPF 工程要求 net10.0-windows）+ 全解决方案测试。
+# 纯文档提交不触发（paths-ignore 只按本次提交涉及文件判断，文档里混了 .cs 仍会跑）。
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+
+jobs:
+  build-and-test:
+    name: Build and test
+    # 关键：WaferMapStudio.App/Rendering/Shell 为 net10.0-windows（WPF + WinForms 联动），
+    # 整解决方案构建必须用 windows runner；纯库与测试工程可在任意平台还原运行。
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Report SDK
+        shell: bash
+        run: echo "::notice title=SDK version::$(dotnet --version)"
+
+      # 仓库级 nuget.config 已收敛为单一 nuget.org 源，CI 与本地行为一致（无 NU1507）。
+      - name: Restore
+        run: dotnet restore WaferMap.slnx
+
+      - name: Build
+        run: dotnet build WaferMap.slnx -c Release --no-restore --nologo
+
+      - name: Test
+        run: dotnet test WaferMap.slnx -c Release --no-build --nologo --logger "trx;LogFileName=test-results.trx" --results-directory ./test-results
+
+      # 测试结果摘要进 Step Summary，失败时可直接在 PR Checks 里看到失败用例。
+      - name: Publish test summary
+        if: always()
+        shell: pwsh
+        run: |
+          $trx = Get-ChildItem ./test-results -Filter *.trx -Recurse |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if ($null -eq $trx) { Write-Host "::warning::未找到 TRX 结果文件"; exit 0 }
+          [xml]$xml = Get-Content $trx.FullName
+          $counters = $xml.TestRun.ResultSummary.Counters
+          $summary = "✅ 测试结果：总数 $($counters.total) · 通过 $($counters.passed) · " +
+                     "失败 $($counters.failed) · 跳过 $($counters.notExecuted)"
+          Write-Output $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          if ([int]$counters.failed -gt 0) {
+            Write-Output "::error::存在失败用例 $($counters.failed) 个"
+          }
