@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WaferMap.Import;
@@ -337,18 +338,28 @@ public sealed partial class WaferMapBrowserViewModel : ObservableObject
         StatusText = $"解析中… {Path.GetFileName(path)}";
         try
         {
-            // 重活全部下放后台线程：文件解析（单遍扫描）+ 完整网格视觉模型 + 3 万行明细构建
-            var (imported, document) = await Task.Run(() =>
+            // 重活全部下放后台线程：文件解析（单遍扫描）+ 完整网格视觉模型 + 3 万行明细构建。
+            // 两个阶段分别计时——解析慢说明是读取器问题，建模慢说明是模型/明细构建问题。
+            var (imported, document, importMs, buildMs) = await Task.Run(() =>
             {
+                var importWatch = Stopwatch.StartNew();
                 var imported = new WaferMapImporter().Import(path);
+                importWatch.Stop();
+
+                var buildWatch = Stopwatch.StartNew();
                 var document = WaferMapDocumentViewModel.Create(imported);
-                return (imported, document);
+                buildWatch.Stop();
+
+                return (imported, document,
+                    importWatch.Elapsed.TotalMilliseconds, buildWatch.Elapsed.TotalMilliseconds);
             });
 
+            var elapsedMs = importMs + buildMs;
             ReuseOrAdd(document);
             SelectedDocument = document;
             AddLog("INFO", $"已加载 {document.FileName}：{document.FormatName}，"
-                + $"{document.Grid}，有效 die {document.DieCount}，良品 {document.GoodDieCount}");
+                + $"{document.Grid}，有效 die {document.DieCount}，良品 {document.GoodDieCount}；"
+                + $"耗时 解析 {importMs:N0} ms + 建模/明细 {buildMs:N0} ms = {elapsedMs:N0} ms");
 
             foreach (var issue in imported.Map.Issues)
             {
