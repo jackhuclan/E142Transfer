@@ -21,7 +21,7 @@ public static class ExportChecks
                      {
                          ("E142", ".xml"), ("G85", ".xml"), ("Sinf", ".sinf"),
                          ("Wm2", ".wm2"), ("CsvXyBin", ".csv"),
-                         ("Klarf", ".klarf"), ("TskDat", ".dat"),
+                         ("Klarf", ".klarf"), ("TskDat", ".dat"), ("Stf", ".stdf"),
                      })
             {
                 var w = WaferMapExportFormats.ByKey(key);
@@ -59,11 +59,14 @@ public static class ExportChecks
                          ("G85", new G85MapReader()),
                          ("Klarf", new KlarfMapReader()),
                          ("TskDat", new TskDatReader()),
+                         ("Stf", new StfMapReader()),
                      })
             {
                 var writer = WaferMapExportFormats.ByKey(key)!;
                 var rtPath = Path.Combine(dir, "rt-" + key + writer.FileExtension);
-                writer.Write(data, rtPath);
+                // STDF 的 HARD_BIN 必须是数值，通用样本的 A/B 不适用；单独给一份数值 bin 样本。
+                var sample = key == "Stf" ? StfSampleData() : data;
+                writer.Write(sample, rtPath);
                 using var fs = File.OpenRead(rtPath);
                 var head = new byte[Math.Min(2048, fs.Length)];
                 fs.ReadExactly(head);
@@ -71,7 +74,7 @@ public static class ExportChecks
                 Check(reader.DetectConfidence(probe) > 0, $"{key} 导出内容能被自身 Reader 识别");
                 var reread = reader.Read(rtPath);
                 var realDies = reread.Dies.Values.Count(d => d.Class != NeutralBinClass.Null);
-                Check(realDies == data.Dies.Count, $"{key} 读回的有效 die 数={data.Dies.Count}（当前图）");
+                Check(realDies == sample.Dies.Count, $"{key} 读回的有效 die 数={sample.Dies.Count}（当前图）");
             }
 
             var empty = new WaferMapExportData
@@ -106,6 +109,28 @@ public static class ExportChecks
             }
         }
     }
+
+    /// <summary>STDF HARD_BIN 只接受数值 bin，用与本格式表达力匹配的样本做往返。</summary>
+    private static WaferMapExportData StfSampleData() => new()
+    {
+        SourcePath = "current.stdf",
+        SubstrateId = "WAFER-STDF-01",
+        DeviceId = "DEMO-STDF-01",
+        LotId = "LOT-STDF-0001",
+        Columns = 3,
+        Rows = 2,
+        Dies =
+        [
+            new ExportDie(0, 0, "1", NeutralBinClass.Pass, "Good"),
+            new ExportDie(1, 0, "2", NeutralBinClass.Fail, "Bad"),
+            new ExportDie(2, 1, "1", NeutralBinClass.Pass, "Good"),
+        ],
+        BinCounts =
+        [
+            new ExportBinCount("1", NeutralBinClass.Pass, 2, "Good"),
+            new ExportBinCount("2", NeutralBinClass.Fail, 1, "Bad"),
+        ],
+    };
 
     private static WaferMapExportData SampleData() => new()
     {

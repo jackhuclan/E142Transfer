@@ -239,7 +239,8 @@ public sealed class Wm2MapReader : IWaferMapReader
         var rowNumbers = new HashSet<int>();
         var duplicateRows = 0;
 
-        foreach (var (key, payload) in binListPairs)
+        // hasGridRows 为 false 时上面已抛异常，此处 binListPairs 必非 null（编译器流分析无法跨 throw 推断）。
+        foreach (var (key, payload) in binListPairs!)
         {
             // 键 000 是列标尺（----+----|...），不是数据行。
             if (!int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var rowNo) || rowNo <= 0)

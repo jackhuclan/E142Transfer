@@ -154,7 +154,7 @@ public sealed class DgTxtMapReaderTests : IDisposable
         var path = WriteFile("empty.txt", "");
         var map = new DgTxtMapReader().Read(path);
 
-        Assert.Equal(0, map.Dies.Count);
+        Assert.Empty(map.Dies);
         Assert.Contains(map.Issues, i => i.Code == "DGTXT_NO_GRID" && !i.IsWarning);
     }
 
@@ -164,7 +164,7 @@ public sealed class DgTxtMapReaderTests : IDisposable
         var path = WriteFile("junk.txt", "not a grid\nat all\nhere");
         var map = new DgTxtMapReader().Read(path);
 
-        Assert.Equal(0, map.Dies.Count);
+        Assert.Empty(map.Dies);
         Assert.Contains(map.Issues, i => i.Code == "DGTXT_NO_GRID" && !i.IsWarning);
     }
 

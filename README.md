@@ -13,7 +13,7 @@
   SEMI G85-1101（Amkor/Camtek OQA）、SINF（hex bin / BCEQU / 3-Digit / 1-based 修正）、
   TSK 探针台二进制 DAT（含配对 .XTR bin 表）、KLARF 缺陷清单（AOI，die 图无 bin 由缺陷聚合）、
   天通 Bump Bonder WM2、湖北三安 CSV 测试图谱（节点-属性：TEST/BIN/POLAR/量测列 + PosX/PosY，die 属性可配置保留）、
-  CSV/XYBin；
+  CSV/XYBin、SEMI STDF V4 测试记录流（FAR/MIR/WIR/PIR/PRR/MRR，双 PRR 布局、双坐标约定）；
 - 中性模型 `NeutralWaferMap`（die 阵列 + BinCode 定义表 + Transfer + 缺陷明细 `NeutralDefect` + 解析告警）；
 - E142 TransferMap 解析/生成、坐标归一化、3D 堆叠反查；
 - CSV 写出适配器与导入门面 `WaferMapImporter`。
@@ -26,7 +26,7 @@
   - 「选中 die」栏三行完整信息：格位 + Bin + 类别 · 中心物理坐标（µm，相对网格原点）· die 宽高（µm）；
   - die 明细 DataGrid（虚拟化，含 物理X / 物理Y / die 尺寸 列）与解析/运行日志区；
   - **导出当前图谱**：工具条选择格式后保存，**内容与扩展名严格匹配所选格式**——
-    E142（.xml）/ G85（.xml）/ SINF（.sinf）/ WM2（.wm2）/ CSV-XYBin（.csv）/ KLARF（.klarf，二值 Pass/Fail）/ TSK DAT（.dat，三态），
+    E142（.xml）/ G85（.xml）/ SINF（.sinf）/ WM2（.wm2）/ CSV-XYBin（.csv）/ KLARF（.klarf，二值 Pass/Fail）/ TSK DAT（.dat，三态）/ STDF V4（.stdf，数值 bin + PASS/FAIL），
     另附 Bin 统计 CSV 报告；每种图谱格式都产出可被对应 Reader 读回的真实文件，
     不是只改文件名后缀，也不固定用某一种默认格式（用户输入的错误后缀会被强制改成所选格式的后缀）。
     所有数量在导出时从**当前图中展示的 die 重新累计**（不取导入声明、缓存或固定配置），
@@ -43,8 +43,9 @@
 
 ```bash
 dotnet build WaferMap.slnx -c Release          # 0 警告 0 错误
-dotnet test WaferMap.slnx                       # xunit（5 个测试工程，134 项）
+dotnet test WaferMap.slnx                       # xunit（5 个测试工程）
 dotnet run --project tests/WaferMap.SelfTest    # 解析库自检（全部 OK）
+dotnet run --project tests/WaferMap.SelfTest -- <样本.stdf>   # 附加真实 STDF 样本验收
 dotnet run --project src/WaferMapStudio.App                 # 启动「图谱解析」入口
 dotnet run --project tools/WaferMap.RealSampleCheck -- <wafer-map 文件路径>
 ```
@@ -109,8 +110,12 @@ MapData
 - **坐标对齐防线**：map 与物理 die 的对齐靠 reference die + notch，解析告警
   （单位/方位/行序）一律进 `Issues`，不静默猜测。
 
-详细机制与工程决策见 [docs/](./docs/README.md)（14 篇主题文档）。
+- **STDF 陷阱**：PRR 只列已测 die（不补空位），HARD_BIN 必须是数值，
+  PART_FLG bit3 才表示 FAIL；X_COORD/Y_COORD 的行先/列先必须显式约定，
+  pitch 与晶圆方位文件中没有，必须靠告警提示外部补齐。
+
+详细机制与工程决策见 [docs/](./docs/README.md)（25 篇主题文档）。
 
 ## 版本
 
-单点维护于 [Directory.Build.props](./Directory.Build.props)（当前 0.6.0）。
+单点维护于 [Directory.Build.props](./Directory.Build.props)（当前 0.7.0）。

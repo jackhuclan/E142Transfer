@@ -180,7 +180,7 @@ public sealed partial class WaferMapDocumentViewModel : ObservableObject
         WaferMapFormat.WafInfoTxt => "Wafer Information TXT",
         WaferMapFormat.Tel => "TEL",
         WaferMapFormat.Tff => "TFF",
-        WaferMapFormat.Stf => "STIF",
+        WaferMapFormat.Stf => "STDF V4",
         WaferMapFormat.Unknown => "未知",
         _ => format.ToString(),
     };

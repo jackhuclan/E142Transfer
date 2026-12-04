@@ -174,4 +174,20 @@ if (parsed3.TransferMaps.Count != 2) throw new InvalidOperationException("追加
 ImportChecks.Run();
 ExportChecks.Run();
 
+// 可选端到端验收：dotnet run --project tests/WaferMap.SelfTest -- <样本.stdf>
+// 不传路径时跳过，CI 与本地默认自检不依赖仓库外的绝对路径。
+if (args.Length > 0 && File.Exists(args[0]))
+{
+    Console.WriteLine($"\n=== 真实 STDF 样本验收：{args[0]} ===");
+    var real = new WaferMap.Import.Readers.StfMapReader().Read(args[0]);
+    Console.WriteLine($"  网格 {real.Layout.Columns}×{real.Layout.Rows} · die {real.Dies.Count} · " +
+                      $"良品 {real.GoodDies.Count()} · 不良 {real.Dies.Values.Count(d => d.Class == WaferMap.Import.Model.NeutralBinClass.Fail)}");
+    Console.WriteLine($"  LOT={real.LotId} · DEVICE={real.DeviceId} · WAFER={real.SubstrateId} · " +
+                      $"PRR 布局={real.Metadata.GetValueOrDefault("PrrLayout", "")}");
+    if (real.Layout.Columns != 12 || real.Layout.Rows != 10 || real.Dies.Count != 96 ||
+        real.GoodDies.Count() != 87)
+        throw new InvalidOperationException("真实 STDF 样本解析结果与 10×12 / 96 die / 87 良品不一致");
+    Console.WriteLine("  OK  真实样本解析通过（10×12 / 96 die / 87 良 / 9 不良）");
+}
+
 Console.WriteLine("\n=== 全部自检通过 ===");

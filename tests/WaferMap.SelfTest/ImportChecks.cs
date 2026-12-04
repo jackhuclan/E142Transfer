@@ -653,6 +653,43 @@ public static class ImportChecks
             Check(badSanan.Issues.Any(i => i.Code == "SANAN_MISSING_COLUMN" && !i.IsWarning) &&
                   badSanan.Dies.Count == 0,
                 "三安 CSV 缺 PosX/PosY 列报错且不产生 die");
+
+            // ---------- 13. STDF V4（写出 → 自动识别 → 中性模型） ----------
+            var stdf = Path.Combine(dir, "round.stdf");
+            new StfMapExportWriter().Write(new WaferMapExportData
+            {
+                SourcePath = "current", SubstrateId = "WAFER-STDF-01",
+                DeviceId = "DEMO-STDF-01", LotId = "LOT-STDF-0001",
+                Columns = 3, Rows = 2,
+                Dies =
+                [
+                    new ExportDie(0, 0, "1", NeutralBinClass.Pass, "Good"),
+                    new ExportDie(1, 0, "2", NeutralBinClass.Fail, "Bad"),
+                    new ExportDie(2, 1, "1", NeutralBinClass.Pass, "Good"),
+                ],
+                BinCounts =
+                [
+                    new ExportBinCount("1", NeutralBinClass.Pass, 2, "Good"),
+                    new ExportBinCount("2", NeutralBinClass.Fail, 1, "Bad"),
+                ],
+            }, stdf);
+
+            var stdfProbe = importer.Probe(stdf);
+            Check(stdfProbe.Format == WaferMapFormat.Stf && stdfProbe.Score >= 0.95,
+                $"STDF 自动识别（置信度 {stdfProbe.Score:F2}）");
+            var sm = importer.ImportMap(stdf);
+            Check(sm.Layout is { Columns: 3, Rows: 2 } && sm.Dies.Count == 3,
+                "STDF PRR 逐 die 构图：3×2 网格、3 颗 die");
+            Check(sm.LotId == "LOT-STDF-0001" && sm.DeviceId == "DEMO-STDF-01" &&
+                  sm.SubstrateId == "WAFER-STDF-01",
+                "STDF MIR LOT/PART_TYPE 与 WIR WAFER_ID 解析");
+            Check(sm.GetDie(0, 0)?.Class == NeutralBinClass.Pass &&
+                  sm.GetDie(1, 0)?.Class == NeutralBinClass.Fail &&
+                  sm.GetDie(1, 0)?.BinCode == "2",
+                "STDF PART_FLG bit3 → Fail、HARD_BIN → BinCode");
+            Check(sm.Issues.Any(i => i.Code == "STDF_NO_PITCH") &&
+                  sm.Issues.Any(i => i.Code == "STDF_ORIGIN_ASSUMED"),
+                "STDF 无 pitch / 原点信息时明确告警，不静默猜值");
         }
         finally
         {

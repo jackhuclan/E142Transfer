@@ -27,6 +27,7 @@ public enum WaferMapFormat
     Klarf,
     Tel,
     Tff,
+    /// <summary>SEMI STDF V4 测试记录流（.stdf/.stf），取 PRR 逐 die 坐标与 HARD_BIN 构图。</summary>
     Stf,
     Other,
 }

@@ -79,7 +79,7 @@ public sealed class SanAnCsvReaderTests : IDisposable
         Assert.Equal(["TEST", "BIN CODE", "A1", "B1", "C1", "A2", "B2", "C2", "POLAR"],
             map.DieAttributeColumns);
         Assert.True(map.TryGetDieAttributes(0, 1, out var attrs));
-        Assert.Equal(["1", "", "0", "0", "0", "1", "1", "1", "6"], attrs);
+        Assert.Equal(["1", "", "0", "0", "0", "1", "1", "1", "6"], attrs!);
 
         // 元数据区
         Assert.Equal("2026-11-24 20:40", map.Metadata["TestTime"]);
@@ -163,7 +163,7 @@ public sealed class SanAnCsvReaderTests : IDisposable
 
         Assert.Equal(["TEST", "BIN CODE", "POLAR"], map.DieAttributeColumns);
         Assert.True(map.TryGetDieAttributes(0, 1, out var attrs));
-        Assert.Equal(["1", "", "6"], attrs);
+        Assert.Equal(["1", "", "6"], attrs!);
         Assert.Equal(4, map.Dies.Count); // die 解析不受开关影响
     }
 
@@ -224,7 +224,7 @@ public sealed class SanAnCsvReaderTests : IDisposable
         var map = new SanAnCsvReader().Read(path);
 
         Assert.Equal(2, map.Issues.Count(i => i.Code == SanAnCsvReader.IssueCodes.BadCoord));
-        Assert.Equal(1, map.Dies.Count); // 仅第 3 行有效
+        Assert.Single(map.Dies); // 仅第 3 行有效
         Assert.Equal("39", map.GetDie(0, 0)!.Value.BinCode);
     }
 
@@ -254,7 +254,7 @@ public sealed class SanAnCsvReaderTests : IDisposable
         var map = new SanAnCsvReader().Read(path);
 
         Assert.Contains(map.Issues, i => i.Code == SanAnCsvReader.IssueCodes.DuplicatePos);
-        Assert.Equal(1, map.Dies.Count);
+        Assert.Single(map.Dies);
         Assert.Equal("32", map.GetDie(0, 0)!.Value.BinCode); // 后行覆盖前行
     }
 
@@ -280,7 +280,7 @@ public sealed class SanAnCsvReaderTests : IDisposable
         var map = new SanAnCsvReader().Read(path);
 
         Assert.Contains(map.Issues, i => i.Code == SanAnCsvReader.IssueCodes.RowTruncated);
-        Assert.Equal(1, map.Dies.Count);
+        Assert.Single(map.Dies);
     }
 }
 
