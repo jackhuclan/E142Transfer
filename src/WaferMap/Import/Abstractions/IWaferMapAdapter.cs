@@ -29,6 +29,8 @@ public enum WaferMapFormat
     Tff,
     /// <summary>SEMI STDF V4 测试记录流（.stdf/.stf），取 PRR 逐 die 坐标与 HARD_BIN 构图。</summary>
     Stf,
+    /// <summary>Amkor 私有二进制 EG 图谱（.eg）：定长头 + 逐行变长 die 记录。</summary>
+    Eg = 15,
     Other,
 }
 

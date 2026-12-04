@@ -174,7 +174,7 @@ if (parsed3.TransferMaps.Count != 2) throw new InvalidOperationException("追加
 ImportChecks.Run();
 ExportChecks.Run();
 
-// 可选端到端验收：dotnet run --project tests/WaferMap.SelfTest -- <样本.stdf>
+// 可选端到端验收：dotnet run --project tests/WaferMap.SelfTest -- <样本.stdf> [样本.eg]
 // 不传路径时跳过，CI 与本地默认自检不依赖仓库外的绝对路径。
 if (args.Length > 0 && File.Exists(args[0]))
 {
@@ -188,6 +188,37 @@ if (args.Length > 0 && File.Exists(args[0]))
         real.GoodDies.Count() != 87)
         throw new InvalidOperationException("真实 STDF 样本解析结果与 10×12 / 96 die / 87 良品不一致");
     Console.WriteLine("  OK  真实样本解析通过（10×12 / 96 die / 87 良 / 9 不良）");
+}
+
+if (args.Length > 1 && File.Exists(args[1]))
+{
+    Console.WriteLine($"\n=== 真实 EG 样本验收：{args[1]} ===");
+    var egPath = args[1];
+    var importer = new WaferMap.Import.WaferMapImporter();
+    var egOutcome = importer.Import(egPath);
+    var eg = egOutcome.Map;
+    Console.WriteLine($"  识别格式={egOutcome.Format} · 网格 {eg.Layout.Columns}×{eg.Layout.Rows} · " +
+                      $"die {eg.Dies.Count} · 良品 {eg.GoodDies.Count()} · " +
+                      $"不良 {eg.Dies.Values.Count(d => d.Class == WaferMap.Import.Model.NeutralBinClass.Fail)}");
+    if (egOutcome.Format != WaferMap.Import.Abstractions.WaferMapFormat.Eg ||
+        eg.Layout.Columns != 12 || eg.Layout.Rows != 10 || eg.Dies.Count != 96 ||
+        eg.GoodDies.Count() != 87)
+        throw new InvalidOperationException("真实 EG 样本解析结果与 10×12 / 96 die / 87 良品不一致");
+
+    // round-trip：导入 → 导出 → 再导入，die 与类别必须一致
+    var rtPath = Path.Combine(Path.GetTempPath(), "wafermap-eg-roundtrip-" + Guid.NewGuid().ToString("N") + ".eg");
+    try
+    {
+        WaferMap.Export.EgMapExportWriter.WriteNeutral(eg, rtPath);
+        var again = importer.ImportMap(rtPath);
+        if (again.Dies.Count != eg.Dies.Count || again.GoodDies.Count() != eg.GoodDies.Count())
+            throw new InvalidOperationException("EG round-trip 后 die / 良品数不一致");
+        Console.WriteLine("  OK  真实样本解析 + 导出去→再导入闭环通过（10×12 / 96 die / 87 良 / 9 不良）");
+    }
+    finally
+    {
+        try { File.Delete(rtPath); } catch (IOException) { }
+    }
 }
 
 Console.WriteLine("\n=== 全部自检通过 ===");

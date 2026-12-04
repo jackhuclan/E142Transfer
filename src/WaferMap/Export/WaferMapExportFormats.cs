@@ -21,6 +21,7 @@ public static class WaferMapExportFormats
         new KlarfMapExportWriter(),
         new TskDatMapExportWriter(),
         new StfMapExportWriter(),
+        new EgMapExportWriter(),
         new WafInfoTxtExportWriter(),
         // 统计报告（CSV）保留为附加能力，但不再是唯一的"图谱格式"。
         new BinSummaryCsvExportWriter(),
@@ -46,6 +47,7 @@ public static class WaferMapExportFormats
             WaferMapFormat.Klarf => ByKey("Klarf"),
             WaferMapFormat.TskDat => ByKey("TskDat"),
             WaferMapFormat.Stf => ByKey("Stf"),
+            WaferMapFormat.Eg => ByKey("Eg"),
             WaferMapFormat.WafInfoTxt => ByKey("WafInfoTxt"),
             _ => null,
         };

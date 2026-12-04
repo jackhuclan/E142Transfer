@@ -22,6 +22,7 @@ public static class ExportChecks
                          ("E142", ".xml"), ("G85", ".xml"), ("Sinf", ".sinf"),
                          ("Wm2", ".wm2"), ("CsvXyBin", ".csv"),
                          ("Klarf", ".klarf"), ("TskDat", ".dat"), ("Stf", ".stdf"),
+                         ("Eg", ".eg"),
                      })
             {
                 var w = WaferMapExportFormats.ByKey(key);
