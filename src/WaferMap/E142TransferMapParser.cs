@@ -54,15 +54,32 @@ public sealed class E142TransferMapParser
             {
                 var dim = FindChild(layoutNode, "Dimension");
                 var step = FindChild(layoutNode, "StepSize");
-                model.Layouts.Add(new E142Layout
+                var deviceSize = FindChild(layoutNode, "DeviceSize");
+                var lowerLeft = FindChild(layoutNode, "LowerLeft");
+                var layout = new E142Layout
                 {
                     LayoutId = Attr(layoutNode, "LayoutId") ?? "LAYOUT",
                     Columns = IntAttr(dim, "X") ?? 0,
                     Rows = IntAttr(dim, "Y") ?? 0,
                     StepSizeX = DoubleAttr(step, "X") ?? 0,
                     StepSizeY = DoubleAttr(step, "Y") ?? 0,
+                    DefaultUnits = Attr(layoutNode, "DefaultUnits"),
+                    DeviceSizeX = DoubleAttr(deviceSize, "X"),
+                    DeviceSizeY = DoubleAttr(deviceSize, "Y"),
+                    LowerLeftX = DoubleAttr(lowerLeft, "X"),
+                    LowerLeftY = DoubleAttr(lowerLeft, "Y"),
                     ProductId = FindChild(layoutNode, "ProductId")?.Value.Trim(),
-                });
+                };
+
+                // 层级布局：顶板 W1 → 场 F1..Fn → Reticle R1..Rn → die 网格（如 M1/D1）
+                if (FindChild(layoutNode, "ChildLayouts") is { } childLayoutsNode)
+                    foreach (var child in Children(childLayoutsNode, "ChildLayout"))
+                    {
+                        var childId = Attr(child, "LayoutId")?.Trim();
+                        if (!string.IsNullOrEmpty(childId)) layout.ChildLayoutIds.Add(childId);
+                    }
+
+                model.Layouts.Add(layout);
             }
         }
 
@@ -76,6 +93,7 @@ public sealed class E142TransferMapParser
                 {
                     SubstrateType = E142EnumParser.ParseSubstrateType(Attr(s, "SubstrateType")),
                     SubstrateId = Attr(s, "SubstrateId")?.Trim() ?? string.Empty,
+                    GoodDevices = IntElement(s, "GoodDevices"),
                 });
             }
         }
@@ -186,6 +204,13 @@ public sealed class E142TransferMapParser
     private static int? IntAttr(XElement? element, string localName)
     {
         var s = Attr(element, localName);
+        return int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : null;
+    }
+
+    /// <summary>取子元素文本并按整数解析（如 &lt;GoodDevices&gt;259663&lt;/GoodDevices&gt;）。</summary>
+    private static int? IntElement(XElement? parent, string localName)
+    {
+        var s = FindChild(parent, localName)?.Value.Trim();
         return int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : null;
     }
 

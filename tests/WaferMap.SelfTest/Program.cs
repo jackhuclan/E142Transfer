@@ -288,4 +288,24 @@ if (args.Length > 3 && File.Exists(args[3]))
     }
 }
 
+if (args.Length > 4 && File.Exists(args[4]))
+{
+    Console.WriteLine($"\n=== 真实 E142 样本验收：{args[4]} ===");
+    var e142Path = args[4];
+    var importer = new WaferMap.Import.WaferMapImporter();
+    var e142Outcome = importer.Import(e142Path);
+    var e142Map = e142Outcome.Map;
+    Console.WriteLine($"  识别格式={e142Outcome.Format} · 网格 {e142Map.Layout.Columns}×{e142Map.Layout.Rows} · " +
+                      $"die {e142Map.Dies.Count} · 良品 {e142Map.GoodDies.Count()} · " +
+                      $"不良 {e142Map.Dies.Values.Count(d => d.Class == WaferMap.Import.Model.NeutralBinClass.Fail)} · " +
+                      $"die尺寸 {e142Map.DieSizeX}x{e142Map.DieSizeY} µm");
+    foreach (var issue in e142Map.Issues.Take(5)) Console.WriteLine($"  Issue: [{issue.Code}] {issue.Message}");
+    // 矽芯微 ESD051：W1/M1 主图 393×953，GoodDevices=259663，非空 die 294,517
+    if (e142Outcome.Format != WaferMap.Import.Abstractions.WaferMapFormat.E142 ||
+        e142Map.Layout.Columns != 393 || e142Map.Layout.Rows != 953 ||
+        e142Map.Dies.Count != 294517 || e142Map.GoodDies.Count() != 259663)
+        throw new InvalidOperationException("真实 E142 样本解析结果与 393×953 / 294517 die / 259663 良品不一致");
+    Console.WriteLine("  OK  真实 E142 样本解析通过（393×953 / 294517 die / 259663 良品）");
+}
+
 Console.WriteLine("\n=== 全部自检通过 ===");

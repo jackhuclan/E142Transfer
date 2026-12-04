@@ -8,6 +8,21 @@ public sealed class E142Layout
     public int Rows { get; set; }
     public double StepSizeX { get; set; }
     public double StepSizeY { get; set; }
+
+    /// <summary>布局/@DefaultUnits（mm / um 等），决定 DeviceSize 的换算。</summary>
+    public string? DefaultUnits { get; set; }
+
+    /// <summary>单颗 die 的物理尺寸（与 DefaultUnits 同单位）。</summary>
+    public double? DeviceSizeX { get; set; }
+    public double? DeviceSizeY { get; set; }
+
+    /// <summary>布局原点（与 DefaultUnits 同单位）。</summary>
+    public double? LowerLeftX { get; set; }
+    public double? LowerLeftY { get; set; }
+
+    /// <summary>子布局 ID 列表（层级布局：顶板 → 场 → Reticle → die 网格）。</summary>
+    public List<string> ChildLayoutIds { get; } = [];
+
     public string? ProductId { get; set; }
 }
 
@@ -20,6 +35,9 @@ public sealed class MapFrame
     public OriginLocation OriginLocation { get; set; } = OriginLocation.LowerLeft;
     public AxisDirection AxisDirection { get; set; } = AxisDirection.UpRight;
     public WaferOrientation Orientation { get; set; } = WaferOrientation.Degree0;
+
+    /// <summary>Substrate 节点声明的良品 die 数（&lt;GoodDevices&gt;），用于 bin 语义对账；未声明为 null。</summary>
+    public int? GoodDevices { get; set; }
 }
 
 /// <summary>一个 Overlay 节点里的 TransferMap 定义。</summary>
@@ -103,6 +121,7 @@ public static class E142Constants
     public static readonly string[] KnownNamespaces =
     [
         DefaultNamespace,
+        "urn:semi-org:xsd.E142-1.V0105.SubstrateMap",
         "urn:semi-org:xsd.E142-1.V1016.SubstrateMap",
         "urn:semi-org:xsd.E142-1.V0225.SubstrateMap",
     ];

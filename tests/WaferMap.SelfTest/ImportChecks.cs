@@ -102,6 +102,93 @@ public static class ImportChecks
                   e142Dies[0].Transfers[0].TargetSubstrateId == "STRIP-Z",
                 "TransferMap 投影为 DieResult.Transfers，带目标载具 ID");
 
+            // ---------- 4b. E142 层级布局：多行 BinCode + LayoutSpecifier 选布局 + GoodDevices 对账 ----------
+            // 复刻矽芯微 ESD051 结构：W1(顶板) → M1(die 网格)，附一张 Reticle 场图应被跳过；
+            // BinCodeMap 不写 MapType（规范默认 2DArray）、BinDefinition 不写 BinQuality（靠对账推断）。
+            var e142Hier = Path.Combine(dir, "hier.e142.xml");
+            File.WriteAllText(e142Hier, """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <MapData xmlns="urn:semi-org:xsd.E142-1.V0105.SubstrateMap">
+              <Layouts>
+                <Layout LayoutId="W1" DefaultUnits="mm" TopLevel="true">
+                  <Dimension X="1" Y="1" />
+                  <DeviceSize X="200.000" Y="200.000" />
+                  <ChildLayouts>
+                    <ChildLayout LayoutId="M1" />
+                    <ChildLayout LayoutId="F1" />
+                  </ChildLayouts>
+                </Layout>
+                <Layout LayoutId="F1" DefaultUnits="mm">
+                  <Dimension X="1" Y="1" />
+                  <LowerLeft X="-54.825" Y="80.740" />
+                  <ChildLayouts>
+                    <ChildLayout LayoutId="R1" />
+                  </ChildLayouts>
+                </Layout>
+                <Layout LayoutId="M1" DefaultUnits="mm">
+                  <Dimension X="4" Y="3" />
+                  <LowerLeft X="-100.215" Y="-100.070" />
+                  <DeviceSize X="0.460" Y="0.160" />
+                  <StepSize X="0.510" Y="0.210" />
+                </Layout>
+                <Layout LayoutId="D1" DefaultUnits="mm">
+                  <Dimension X="2" Y="1" />
+                </Layout>
+              </Layouts>
+              <Substrates>
+                <Substrate SubstrateId="Wafer1" SubstrateType="Wafer">
+                  <GoodDevices>5</GoodDevices>
+                </Substrate>
+              </Substrates>
+              <SubstrateMaps>
+                <SubstrateMap SubstrateId="Wafer1" SubstrateType="Wafer" LayoutSpecifier="W1/M1">
+                  <Overlay MapName="DieMap Die Layout" MapVersion="V1">
+                    <BinCodeMap BinType="Ascii" NullBin=".">
+                      <BinDefinitions>
+                        <BinDefinition BinCode="1" BinDescription="Test" />
+                        <BinDefinition BinCode="2" BinDescription="Edge" />
+                        <BinDefinition BinCode="3" BinDescription="Void" />
+                      </BinDefinitions>
+                      <BinCode>.11.</BinCode>
+                      <BinCode>1121</BinCode>
+                      <BinCode>.2.3</BinCode>
+                    </BinCodeMap>
+                  </Overlay>
+                </SubstrateMap>
+                <SubstrateMap SubstrateId="Wafer1" SubstrateType="Wafer" LayoutSpecifier="R1/D1">
+                  <Overlay MapName="R1.Die Reticle Layout" MapVersion="V1">
+                    <BinCodeMap BinType="Ascii" NullBin=".">
+                      <BinDefinitions>
+                        <BinDefinition BinCode="1" BinDescription="Test" />
+                      </BinDefinitions>
+                      <BinCode>11</BinCode>
+                    </BinCodeMap>
+                  </Overlay>
+                </SubstrateMap>
+              </SubstrateMaps>
+            </MapData>
+            """);
+            var hierOutcome = importer.Import(e142Hier);
+            Check(hierOutcome.Format == WaferMapFormat.E142, "层级布局样本识别为 E142");
+            Check(hierOutcome.Map.Layout is { Columns: 4, Rows: 3, StepSizeX: 0.51, StepSizeY: 0.21 },
+                "LayoutSpecifier=\"W1/M1\" 解析出 M1 网格 4x3 与 StepSize（而非顶层 W1 的 1x1）");
+            Check(hierOutcome.Map.DieSizeX == 460 && hierOutcome.Map.DieSizeY == 160,
+                "DeviceSize 0.46x0.16 mm 按 DefaultUnits 换算为 µm");
+            Check(hierOutcome.Map.Dies.Count == 8,
+                "多行 BinCode 逐元素读行：4x3 网格 8 颗 die（NullBin '.' 跳过），不再被压成一行");
+            Check(hierOutcome.Map.GetDie(2, 1)?.BinCode == "2" &&
+                  hierOutcome.Map.GetDie(2, 1)?.Class == NeutralBinClass.Edge,
+                "行/列对位正确：(2,1)=bin2，描述 'Edge' 启发式归类");
+            Check(hierOutcome.Map.GetDie(3, 2)?.BinCode == "3" &&
+                  hierOutcome.Map.GetDie(3, 2)?.Class == NeutralBinClass.Fail,
+                "行/列对位正确：(3,2)=bin3，描述 'Void' 归类 Fail");
+            Check(hierOutcome.Map.GoodDies.Count() == 5,
+                "GoodDevices=5 对账：bin '1'（Test，无 BinQuality）唯一吻合 → Pass");
+            Check(hierOutcome.Map.Issues.Any(i => i.Code == "E142_EXTRA_MAPS_SKIPPED"),
+                "Reticle 场图（R1/D1）被跳过并记录告警，不与晶圆图混流");
+            Check(hierOutcome.Map.Issues.All(i => i.Code is not ("E142_ROW_COUNT_MISMATCH" or "E142_COLUMN_COUNT_MISMATCH")),
+                "行列数与 Dimension 一致，无对账告警");
+
             // ---------- 5. 无法识别时明确报错，不静默猜测 ----------
             var junk = Path.Combine(dir, "junk.bin");
             File.WriteAllText(junk, "not a wafer map at all");
