@@ -21,7 +21,8 @@
 -->
 <UserControl x:Class="WaferMapStudio.Rendering.WaferMapView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:graphics="clr-namespace:WaferMapStudio.Rendering.Graphics">
 
     <UserControl.Resources>
         <!-- 工具栏图标按钮：32×32 命中区、8px 间距（8dp rhythm）；透明底、悬停浅灰、禁用压灰 -->
@@ -316,7 +317,13 @@
                             <TranslateTransform x:Name="ZoomPanTransform" />
                         </TransformGroup>
                     </Viewbox.RenderTransform>
-                    <Canvas x:Name="MapCanvas" />
+                    <Canvas x:Name="MapCanvas">
+                        <!-- 标注自绘层：对齐 XGraphicsCanvas 的单一自绘设计，与 die 位图同坐标系、
+                             共享 Viewbox 缩放；命中/拖拽由后台按内容坐标调用其命令式 API。 -->
+                        <graphics:AnnotationCanvas x:Name="AnnotationLayer"
+                                                   IsHitTestVisible="False"
+                                                   Panel.ZIndex="20" />
+                    </Canvas>
                 </Viewbox>
             </Grid>
 

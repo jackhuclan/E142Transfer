@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -6,6 +7,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using WaferMapStudio.Core.Interaction;
 using WaferMapStudio.Core.Visuals;
+using WaferMapStudio.Rendering.Graphics;
 
 namespace WaferMapStudio.Rendering;
 
@@ -67,28 +69,14 @@ public partial class WaferMapView : UserControl
 
     private DieVisual? _selectedDie;
 
-    /// <summary>标注图形选中态的填充（半透明强调色）。</summary>
-    private static readonly Brush SelectedAnnotationFillBrush = new SolidColorBrush(
-        Color.FromArgb(0x40, 0x25, 0x63, 0xEB));
-
-    /// <summary>标注图形默认态的填充（半透明青色，参照参考项目未选中 Cyan 语义）。</summary>
-    private static readonly Brush DefaultAnnotationFillBrush = new SolidColorBrush(
-        Color.FromArgb(0x28, 0x00, 0xBF, 0xBF));
-
     /// <summary>平移拖动起点（控件坐标，屏幕像素）；null 表示未在拖动。</summary>
     private Point? _panAnchor;
 
-    /// <summary>当前选中的标注图形（矩形/圆形）；null 表示未选中。</summary>
-    private Shape? _selectedAnnotation;
+    /// <summary>标注图元数据集合（Core 模型，可单测）；自绘画布 AnnotationLayer 订阅其增删/属性变化。</summary>
+    private readonly ObservableCollection<MapAnnotation> _annotations = [];
 
-    /// <summary>正在拖拽的标注图形；null 表示未在拖拽。</summary>
-    private Shape? _dragAnnotation;
-
-    /// <summary>标注拖拽起点（MapCanvas 内容坐标）；null 表示未在拖拽。</summary>
-    private Point? _annotationDragAnchor;
-
-    /// <summary>标注拖拽起始位置（拖拽前图形的 Canvas.Left/Top），供增量移动复用。</summary>
-    private Point _annotationDragOrigin;
+    /// <summary>标注 id 生成器：换图谱时不清零，保证 id 在画布生命周期内唯一。</summary>
+    private int _nextAnnotationId;
 
     /// <summary>最近一次 Rebuild 计算出的网格几何，供标尺/标注换算复用。</summary>
     private GridMetrics _grid;
@@ -100,7 +88,7 @@ public partial class WaferMapView : UserControl
     /// </summary>
     private const double MaxBitmapEdge = 4096.0;
 
-    /// <summary>选中高亮框的 Tag 标记，与标注图形（AnnotationTag）区分。</summary>
+    /// <summary>选中高亮框的 Tag 标记，与标注自绘层区分。</summary>
     private const string SelectionOverlayTag = "SelectionOverlay";
 
     /// <summary>die 图层位图（整张网格一次性渲染，替代逐格 Shape）。</summary>
@@ -131,6 +119,10 @@ public partial class WaferMapView : UserControl
             Visibility = Visibility.Collapsed,
         };
 
+        // 标注自绘层：集合一次性绑定；增删/属性变化由画布自行订阅（对齐 XGraphicsCanvas）
+        AnnotationLayer.Items = _annotations;
+        AnnotationLayer.SelectionChanged += OnAnnotationSelectionChanged;
+
         MouseLeftButtonUp += OnMouseLeftButtonUp;
         MouseWheel += OnMouseWheel;
         PreviewMouseDown += OnPreviewMouseDown;
@@ -139,9 +131,6 @@ public partial class WaferMapView : UserControl
         LostMouseCapture += OnLostMouseCapture;
         MapViewbox.SizeChanged += OnViewboxSizeChanged;
     }
-
-    /// <summary>标注图形种类：矩形或圆形。</summary>
-    private enum AnnotationShape { Rectangle, Ellipse }
 
     /// <summary>标注图形的固定初始尺寸（相对单格的比例）：矩形宽 = 10 格，圆直径 = 10 格。</summary>
     private const double AnnotationSizeCells = 10.0;
@@ -380,12 +369,8 @@ public partial class WaferMapView : UserControl
     /// <summary>重建画布与图例。地图、配色、格距任一变化都会触发。</summary>
     private void Rebuild()
     {
-        // 标注图形与 die 同驻 MapCanvas：重建前先摘除，重建 die 后按原样恢复，
-        // 避免 CellSize / Palette 变化（会触发 Rebuild）误清标注
-        var annotations = MapCanvas.Children.OfType<Shape>()
-            .Where(s => s.Tag is string tag && tag == AnnotationTag)
-            .ToList();
-
+        // 标注数据在独立集合 _annotations 中（不再逐格建 Shape），不随 Children.Clear 丢失；
+        // AnnotationLayer 是 XAML 声明的自绘层，Clear 后需重新挂回画布。
         MapCanvas.Children.Clear();
         _selectedDie = null;
 
@@ -394,6 +379,9 @@ public partial class WaferMapView : UserControl
         {
             MapCanvas.Width = 0;
             MapCanvas.Height = 0;
+            AnnotationLayer.Width = 0;
+            AnnotationLayer.Height = 0;
+            MapCanvas.Children.Add(AnnotationLayer);
             LegendHost.Visibility = Visibility.Collapsed;
             RebuildRulers(0, 0, 0, 0);
             return;
@@ -421,26 +409,38 @@ public partial class WaferMapView : UserControl
         _selectionOverlay.Visibility = Visibility.Collapsed;
         MapCanvas.Children.Add(_selectionOverlay);
 
+        // 自绘标注层挂回：尺寸 = 画布内容尺寸（供命中/拖拽钳制），ZIndex 保证盖在 die 之上
+        AnnotationLayer.Width = _grid.Width;
+        AnnotationLayer.Height = _grid.Height;
+        MapCanvas.Children.Add(AnnotationLayer);
+        SyncAnnotationViewScale();
+
         RebuildLegend(map, palette);
         UpdateLegendVisibility();
         RebuildRulers(map.Columns, map.Rows, cellW, cellH);
-
-        // 恢复标注图形（叠加在 die 之上，保持原有位置尺寸与选中态）
-        foreach (var annotation in annotations)
-        {
-            MapCanvas.Children.Add(annotation);
-        }
-        if (_selectedAnnotation is not null && !annotations.Contains(_selectedAnnotation))
-        {
-            // 选中项被外部清掉（如换 map）时，同步取消选中态
-            SelectAnnotation(null);
-        }
 
         if (SelectedDie is not null)
         {
             _selectedDie = SelectedDie;
             HighlightSelected(SelectedDie);
         }
+    }
+
+    /// <summary>
+    /// 同步标注层的视图缩放：屏幕总缩放 = Viewbox 等比自适应 × ViewportZoom。
+    /// 标注层用它把线宽/手柄换算成世界长度，放大后屏幕尺寸恒定（对齐参考的坐标映射设计）。
+    /// </summary>
+    private void SyncAnnotationViewScale()
+    {
+        var vpW = MapViewbox.ActualWidth;
+        var vpH = MapViewbox.ActualHeight;
+        if (vpW <= 0 || vpH <= 0 || _grid.Width <= 0 || _grid.Height <= 0)
+        {
+            return;
+        }
+
+        var fit = Math.Min(vpW / _grid.Width, vpH / _grid.Height);
+        AnnotationLayer.ViewScale = fit * _zoom.Scale;
     }
 
     /// <summary>
@@ -668,102 +668,44 @@ public partial class WaferMapView : UserControl
     // ========== 工具栏：标注新增（矩形/圆形） ==========
 
     private void OnAddRectClicked(object sender, RoutedEventArgs e) =>
-        AddAnnotation(AnnotationShape.Rectangle);
+        AddAnnotation(AnnotationShapeKind.Rectangle);
 
     private void OnAddEllipseClicked(object sender, RoutedEventArgs e) =>
-        AddAnnotation(AnnotationShape.Ellipse);
+        AddAnnotation(AnnotationShapeKind.Ellipse);
 
-    /// <summary>在图谱可视区中心新增一个标注图形，并立即选中。</summary>
-    private void AddAnnotation(AnnotationShape shape)
+    /// <summary>在图谱可视区中心新增一个标注图元，并立即选中。</summary>
+    private void AddAnnotation(AnnotationShapeKind shape)
     {
         if (!HasMap)
         {
             return;
         }
 
-        var graphic = CreateAnnotationShape(shape);
-        // 初始尺寸：宽 = 10 格（圆形用直径），随 CellSize 等比缩放，与参考项目「固定尺寸」语义一致
-        var size = Math.Max(AnnotationSizeCells * _grid.CellWidth, 1.0);
+        // 初始尺寸：10 格（圆形用直径），随 CellSize 等比缩放，与参考项目「固定尺寸」语义一致
+        var size = Math.Max(AnnotationSizeCells * _grid.CellWidth, AnnotationGeometry.MinSize);
 
-        // 初始位置：图谱内容区中心（整体可视区域中心，非网格中心），保证新图形落在可见范围内
+        // 初始位置：内容区中心；用几何钳制保证落在画布内
         var left = (MapCanvas.Width - size) / 2;
         var top = (MapCanvas.Height - size) / 2;
+        var (x, y, bounded) = AnnotationGeometry.ClampRect(
+            left, top, size, MapCanvas.Width, MapCanvas.Height);
 
-        Canvas.SetLeft(graphic, left);
-        Canvas.SetTop(graphic, top);
-        graphic.Width = size;
-        graphic.Height = size;
-        // 标注图形始终盖在 die 之上（die 选中时 ZIndex=10）
-        Panel.SetZIndex(graphic, 20);
-
-        MapCanvas.Children.Add(graphic);
-        SelectAnnotation(graphic);
+        var annotation = new MapAnnotation(_nextAnnotationId++, shape, x, y, bounded);
+        _annotations.Add(annotation);
+        AnnotationLayer.Select(annotation);
     }
 
-    /// <summary>选中指定标注图形，并同步删除按钮可用态。</summary>
-    private void SelectAnnotation(Shape? annotation)
-    {
-        _selectedAnnotation = annotation;
-        DeleteAnnotationButton.IsEnabled = annotation is not null;
-        RefreshAnnotationVisuals();
-    }
+    /// <summary>画布选中态变化 → 同步删除按钮可用态。</summary>
+    private void OnAnnotationSelectionChanged(MapAnnotation? item) =>
+        DeleteAnnotationButton.IsEnabled = item is not null;
 
-    /// <summary>刷新标注图形的描边样式：选中项加粗高亮，其余恢复默认半透明样式。</summary>
-    private void RefreshAnnotationVisuals()
-    {
-        foreach (var child in MapCanvas.Children.OfType<Shape>().Where(IsAnnotation))
-        {
-            var selected = ReferenceEquals(child, _selectedAnnotation);
-            child.StrokeThickness = selected ? 2.5 : 1.5;
-            child.Fill = selected
-                ? SelectedAnnotationFillBrush
-                : DefaultAnnotationFillBrush;
-        }
-    }
-
-    /// <summary>清除所有已绘制的标注图形。</summary>
+    /// <summary>清除所有标注图元（换图谱时调用；集合 Reset 会触发画布退订全部图元）。</summary>
     private void ClearAnnotations()
     {
-        // 仅清除标注图形，保留 die（Rebuild 负责 die 重建）
-        foreach (var child in MapCanvas.Children.OfType<Shape>().Where(IsAnnotation).ToList())
-        {
-            MapCanvas.Children.Remove(child);
-        }
-        SelectAnnotation(null);
+        _annotations.Clear();
+        AnnotationLayer.ClearSelection();
+        DeleteAnnotationButton.IsEnabled = false;
     }
-
-    /// <summary>
-    /// 创建标注图形（矩形/圆形）。描边青色、虚线，填充半透明；可命中、可选中、可拖拽。
-    /// 参照参考项目 XGraphicsCanvas：默认青色描边，选中切换强调色。
-    /// </summary>
-    private static Shape CreateAnnotationShape(AnnotationShape shape) => shape switch
-    {
-        AnnotationShape.Rectangle => new Rectangle
-        {
-            Stroke = FrozenBrush("#00BFBF"),
-            StrokeThickness = 1.5,
-            StrokeDashArray = [4, 2],
-            Fill = DefaultAnnotationFillBrush,
-            Cursor = Cursors.Hand,
-            Tag = AnnotationTag,
-        },
-        AnnotationShape.Ellipse => new Ellipse
-        {
-            Stroke = FrozenBrush("#00BFBF"),
-            StrokeThickness = 1.5,
-            StrokeDashArray = [4, 2],
-            Fill = DefaultAnnotationFillBrush,
-            Cursor = Cursors.Hand,
-            Tag = AnnotationTag,
-        },
-        _ => throw new ArgumentOutOfRangeException(nameof(shape)),
-    };
-
-    /// <summary>标注图形的 Tag 标记，用于区分 die 与标注图形（后者可选中/拖拽/删除）。</summary>
-    private const string AnnotationTag = "Annotation";
-
-    /// <summary>判断一个 Shape 是否为标注图形（而非 die 矩形 / 参考 die 标记）。</summary>
-    private static bool IsAnnotation(Shape shape) => shape.Tag is string tag && tag == AnnotationTag;
 
     // ========== 工具栏：加载 / 格式 / 导出 / 删除 / 标尺 ==========
 
@@ -775,14 +717,15 @@ public partial class WaferMapView : UserControl
 
     private void OnDeleteClicked(object sender, RoutedEventArgs e)
     {
-        // 删除当前选中的标注图形；无选中时按钮本就禁用，这里再做防御
-        if (_selectedAnnotation is null)
+        // 删除当前选中的标注图元；无选中时按钮本就禁用，这里再做防御
+        var selected = AnnotationLayer.SelectedItem;
+        if (selected is null)
         {
             return;
         }
 
-        MapCanvas.Children.Remove(_selectedAnnotation);
-        SelectAnnotation(null);
+        _annotations.Remove(selected);
+        AnnotationLayer.ClearSelection();
     }
 
     private void OnRulerClicked(object sender, RoutedEventArgs e)
@@ -851,19 +794,20 @@ public partial class WaferMapView : UserControl
 
     private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
-        // 左键命中标注图形 → 选中并进入拖拽（整体移动），不点选 die
+        // 左键命中标注图元 → 交给自绘层选中并进入拖拽（命中改为内容坐标，而非 Shape.OriginalSource）
         if (e.ChangedButton == MouseButton.Left && HasMap &&
-            e.OriginalSource is Shape { Tag: string tag } && tag == AnnotationTag)
+            AnnotationLayer.TryBeginDrag(e.GetPosition(MapCanvas)))
         {
-            BeginAnnotationDrag(e);
+            _ = CaptureMouse();
+            e.Handled = true;
             return;
         }
 
-        // 左键点空白处（非标注图形、非 die 位图图层）→ 取消标注选中
+        // 左键点空白处（非标注、非 die 位图图层）→ 取消标注选中
         if (e.ChangedButton == MouseButton.Left && HasMap &&
-            e.OriginalSource is not Shape && !ReferenceEquals(e.OriginalSource, _dieImage))
+            !ReferenceEquals(e.OriginalSource, _dieImage))
         {
-            SelectAnnotation(null);
+            AnnotationLayer.ClearSelection();
         }
 
         if (_panAnchor is not null || !_zoom.IsZoomed || !HasMap)
@@ -885,9 +829,10 @@ public partial class WaferMapView : UserControl
 
     private void OnMouseMove(object sender, MouseEventArgs e)
     {
-        if (_dragAnnotation is not null && _annotationDragAnchor is not null)
+        // 标注拖拽：把内容坐标交给自绘层，由它按 handle 做整体移动/手柄缩放
+        if (AnnotationLayer.IsDragging)
         {
-            ContinueAnnotationDrag(e);
+            AnnotationLayer.ContinueDrag(e.GetPosition(MapCanvas));
             return;
         }
 
@@ -909,9 +854,14 @@ public partial class WaferMapView : UserControl
 
     private void OnPreviewMouseUp(object sender, MouseButtonEventArgs e)
     {
-        if (_dragAnnotation is not null && _annotationDragAnchor is not null)
+        if (AnnotationLayer.IsDragging)
         {
-            EndAnnotationDrag();
+            AnnotationLayer.EndDrag();
+            if (IsMouseCaptured)
+            {
+                ReleaseMouseCapture();
+            }
+
             e.Handled = true;
             return;
         }
@@ -932,10 +882,7 @@ public partial class WaferMapView : UserControl
 
     private void OnLostMouseCapture(object sender, MouseEventArgs e)
     {
-        if (_dragAnnotation is not null)
-        {
-            EndAnnotationDrag();
-        }
+        AnnotationLayer.EndDrag();
         EndPan();
     }
 
@@ -954,61 +901,6 @@ public partial class WaferMapView : UserControl
         }
     }
 
-    // ========== 标注图形：点选 / 拖拽 ==========
-
-    /// <summary>开始拖拽标注图形：选中它，记录起点与图形原始位置，捕获鼠标。</summary>
-    private void BeginAnnotationDrag(MouseButtonEventArgs e)
-    {
-        if (e.OriginalSource is not Shape shape)
-        {
-            return;
-        }
-
-        SelectAnnotation(shape);
-
-        _dragAnnotation = shape;
-        _annotationDragAnchor = e.GetPosition(MapCanvas);
-        _annotationDragOrigin = new Point(Canvas.GetLeft(shape), Canvas.GetTop(shape));
-        _ = CaptureMouse();
-        e.Handled = true;
-    }
-
-    /// <summary>拖拽标注图形：按内容坐标增量整体平移，并钳制在图谱可视区内。</summary>
-    private void ContinueAnnotationDrag(MouseEventArgs e)
-    {
-        if (_dragAnnotation is not { } shape || _annotationDragAnchor is not { } anchor)
-        {
-            return;
-        }
-
-        var current = e.GetPosition(MapCanvas);
-        var dx = current.X - anchor.X;
-        var dy = current.Y - anchor.Y;
-
-        var left = _annotationDragOrigin.X + dx;
-        var top = _annotationDragOrigin.Y + dy;
-
-        // 钳制：不拖出图谱可视区（图形左上角不越过 0，右下角不越过图谱边界）
-        var maxLeft = Math.Max(0, MapCanvas.Width - shape.Width);
-        var maxTop = Math.Max(0, MapCanvas.Height - shape.Height);
-        left = Math.Clamp(left, 0, maxLeft);
-        top = Math.Clamp(top, 0, maxTop);
-
-        Canvas.SetLeft(shape, left);
-        Canvas.SetTop(shape, top);
-    }
-
-    /// <summary>结束标注图形拖拽。</summary>
-    private void EndAnnotationDrag()
-    {
-        _dragAnnotation = null;
-        _annotationDragAnchor = null;
-        if (IsMouseCaptured)
-        {
-            ReleaseMouseCapture();
-        }
-    }
-
     private void OnViewboxSizeChanged(object sender, SizeChangedEventArgs e)
     {
         // 窗口变大/变小后原来的平移量可能露出空白边，重新钳制一次
@@ -1016,6 +908,9 @@ public partial class WaferMapView : UserControl
         {
             ApplyZoom();
         }
+
+        // 自适应缩放比随视口尺寸变化，重算标注层线宽补偿
+        SyncAnnotationViewScale();
     }
 
     private void ApplyZoom()
@@ -1024,6 +919,8 @@ public partial class WaferMapView : UserControl
         ZoomScaleTransform.ScaleY = _zoom.Scale;
         ZoomPanTransform.X = _zoom.OffsetX;
         ZoomPanTransform.Y = _zoom.OffsetY;
+        // 标注描边/手柄按总缩放比换算，放大后屏幕上尺寸恒定
+        SyncAnnotationViewScale();
     }
 
     private void ResetZoom()
@@ -1038,9 +935,10 @@ public partial class WaferMapView : UserControl
 
     private void OnMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        // 标注图形（Tag 为 AnnotationTag 字符串）与 die 互斥：
-        // 标注的选中/拖拽已在 Preview 阶段接管，这里只处理 die 点选，且只认位图图层
-        if (e.OriginalSource is Shape { Tag: string tag } && tag == AnnotationTag)
+        // 标注与 die 互斥：标注在 Preview 阶段已被自绘层命中接管，这里只处理 die 点选。
+        // 自绘层 IsHitTestVisible=False，不能再靠 Shape.OriginalSource 判断，
+        // 改按内容坐标命中：点在标注（含手柄）上即跳过 die 点选。
+        if (AnnotationLayer.HitTest(e.GetPosition(MapCanvas)).Item is not null)
         {
             return;
         }
