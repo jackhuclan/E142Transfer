@@ -684,9 +684,14 @@ public partial class WaferMapView : UserControl
         // 初始尺寸：10 格（圆形用直径），随 CellSize 等比缩放，与参考项目「固定尺寸」语义一致
         var size = Math.Max(AnnotationSizeCells * _grid.CellWidth, AnnotationGeometry.MinSize);
 
-        // 初始位置：内容区中心；用几何钳制保证落在画布内
-        var left = (MapCanvas.Width - size) / 2;
-        var top = (MapCanvas.Height - size) / 2;
+        // 初始位置：内容区中心，并按新增序号沿右下级联错开。
+        // 否则连续添加多个图形会完全重叠、视觉上只看到一个；取模回绕防止
+        // 序号增大后全部堆到右下角，ClampRect 保证始终落在画布内。
+        const int cascadeCycle = 8;
+        var cascadeIndex = _nextAnnotationId % cascadeCycle;
+        var cascadeStep = Math.Max(size * 0.15, 8.0);
+        var left = (MapCanvas.Width - size) / 2 + cascadeIndex * cascadeStep;
+        var top = (MapCanvas.Height - size) / 2 + cascadeIndex * cascadeStep;
         var (x, y, bounded) = AnnotationGeometry.ClampRect(
             left, top, size, MapCanvas.Width, MapCanvas.Height);
 
