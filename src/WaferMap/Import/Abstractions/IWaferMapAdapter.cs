@@ -31,6 +31,8 @@ public enum WaferMapFormat
     Stf,
     /// <summary>Amkor 私有二进制 EG 图谱（.eg）：定长头 + 逐行变长 die 记录。</summary>
     Eg = 15,
+    /// <summary>东京电子 TEL P8 V0 私有二进制图谱（.dat）：ASCII 头 + 逐行 (bin,flag) 记录。</summary>
+    TelV0 = 16,
     Other,
 }
 

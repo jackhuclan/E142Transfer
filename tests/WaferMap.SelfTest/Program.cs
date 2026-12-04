@@ -174,7 +174,7 @@ if (parsed3.TransferMaps.Count != 2) throw new InvalidOperationException("追加
 ImportChecks.Run();
 ExportChecks.Run();
 
-// 可选端到端验收：dotnet run --project tests/WaferMap.SelfTest -- <样本.stdf> [样本.eg]
+// 可选端到端验收：dotnet run --project tests/WaferMap.SelfTest -- <样本.stdf> [样本.eg] [样本-telv0.dat]
 // 不传路径时跳过，CI 与本地默认自检不依赖仓库外的绝对路径。
 if (args.Length > 0 && File.Exists(args[0]))
 {
@@ -214,6 +214,39 @@ if (args.Length > 1 && File.Exists(args[1]))
         if (again.Dies.Count != eg.Dies.Count || again.GoodDies.Count() != eg.GoodDies.Count())
             throw new InvalidOperationException("EG round-trip 后 die / 良品数不一致");
         Console.WriteLine("  OK  真实样本解析 + 导出去→再导入闭环通过（10×12 / 96 die / 87 良 / 9 不良）");
+    }
+    finally
+    {
+        try { File.Delete(rtPath); } catch (IOException) { }
+    }
+}
+
+if (args.Length > 2 && File.Exists(args[2]))
+{
+    Console.WriteLine($"\n=== 真实 TelV0 样本验收：{args[2]} ===");
+    var telV0Path = args[2];
+    var importer = new WaferMap.Import.WaferMapImporter();
+    var telOutcome = importer.Import(telV0Path);
+    var tel = telOutcome.Map;
+    Console.WriteLine($"  识别格式={telOutcome.Format} · 网格 {tel.Layout.Columns}×{tel.Layout.Rows} · " +
+                      $"die {tel.Dies.Count} · 良品 {tel.GoodDies.Count()} · " +
+                      $"不良 {tel.Dies.Values.Count(d => d.Class == WaferMap.Import.Model.NeutralBinClass.Fail)}");
+    if (telOutcome.Format != WaferMap.Import.Abstractions.WaferMapFormat.TelV0 ||
+        tel.Layout.Columns != 12 || tel.Layout.Rows != 10 || tel.Dies.Count != 96 ||
+        tel.GoodDies.Count() != 87)
+        throw new InvalidOperationException("真实 TelV0 样本解析结果与 10×12 / 96 die / 87 良品不一致");
+
+    // round-trip：导入 → 导出 → 再导入，die 与类别必须一致；头部与 flag 逐字节保真。
+    var rtPath = Path.Combine(Path.GetTempPath(), "wafermap-telv0-roundtrip-" + Guid.NewGuid().ToString("N") + ".dat");
+    try
+    {
+        WaferMap.Export.TelV0MapExportWriter.WriteNeutral(tel, rtPath);
+        if (!File.ReadAllBytes(telV0Path).SequenceEqual(File.ReadAllBytes(rtPath)))
+            throw new InvalidOperationException("TelV0 导出结果与真实样本不是逐字节一致");
+        var again = importer.ImportMap(rtPath);
+        if (again.Dies.Count != tel.Dies.Count || again.GoodDies.Count() != tel.GoodDies.Count())
+            throw new InvalidOperationException("TelV0 round-trip 后 die / 良品数不一致");
+        Console.WriteLine("  OK  真实样本解析 + 导出逐字节一致 + 再导入闭环通过（10×12 / 96 die / 87 良 / 9 不良）");
     }
     finally
     {

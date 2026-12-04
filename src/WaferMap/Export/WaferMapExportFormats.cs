@@ -22,6 +22,7 @@ public static class WaferMapExportFormats
         new TskDatMapExportWriter(),
         new StfMapExportWriter(),
         new EgMapExportWriter(),
+        new TelV0MapExportWriter(),
         new WafInfoTxtExportWriter(),
         // 统计报告（CSV）保留为附加能力，但不再是唯一的"图谱格式"。
         new BinSummaryCsvExportWriter(),
@@ -48,6 +49,7 @@ public static class WaferMapExportFormats
             WaferMapFormat.TskDat => ByKey("TskDat"),
             WaferMapFormat.Stf => ByKey("Stf"),
             WaferMapFormat.Eg => ByKey("Eg"),
+            WaferMapFormat.TelV0 => ByKey("TelV0"),
             WaferMapFormat.WafInfoTxt => ByKey("WafInfoTxt"),
             _ => null,
         };

@@ -182,6 +182,7 @@ public sealed partial class WaferMapDocumentViewModel : ObservableObject
         WaferMapFormat.Tff => "TFF",
         WaferMapFormat.Stf => "STDF V4",
         WaferMapFormat.Eg => "Amkor EG",
+        WaferMapFormat.TelV0 => "TEL V0",
         WaferMapFormat.Unknown => "未知",
         _ => format.ToString(),
     };

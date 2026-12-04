@@ -118,6 +118,8 @@ public static class NeutralToMegaConverter
         WaferMapFormat.CsvXyBin => MapFileType.CSV,
         // EG 为 Amkor 私有二进制图谱，参考项目无对应枚举，按二进制图谱归到 Tsk 默认档。
         WaferMapFormat.Eg => MapFileType.Tsk,
+        // TelV0 是东京电子 P8 V0 图谱，参考项目已有 Tel 枚举，直接对应。
+        WaferMapFormat.TelV0 => MapFileType.Tel,
         WaferMapFormat.Klarf => MapFileType.Klarf,
         WaferMapFormat.Sinf => MapFileType.MegaTXT,
         WaferMapFormat.Wm2 => MapFileType.MegaTXT,
