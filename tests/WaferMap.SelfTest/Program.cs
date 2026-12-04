@@ -254,4 +254,38 @@ if (args.Length > 2 && File.Exists(args[2]))
     }
 }
 
+if (args.Length > 3 && File.Exists(args[3]))
+{
+    Console.WriteLine($"\n=== 真实 TelV1 (RMP) 样本验收：{args[3]} ===");
+    var telV1Path = args[3];
+    var importer = new WaferMap.Import.WaferMapImporter();
+    var telV1Outcome = importer.Import(telV1Path);
+    var telV1 = telV1Outcome.Map;
+    Console.WriteLine($"  识别格式={telV1Outcome.Format} · 网格 {telV1.Layout.Columns}×{telV1.Layout.Rows} · " +
+                      $"die {telV1.Dies.Count} · 良品 {telV1.GoodDies.Count()} · " +
+                      $"不良 {telV1.Dies.Values.Count(d => d.Class == WaferMap.Import.Model.NeutralBinClass.Fail)}");
+    if (telV1Outcome.Format != WaferMap.Import.Abstractions.WaferMapFormat.TelV1 ||
+        telV1.Layout.Columns != 12 || telV1.Layout.Rows != 10 || telV1.Dies.Count != 96 ||
+        telV1.GoodDies.Count() != 87)
+        throw new InvalidOperationException("真实 TelV1 样本解析结果与 10×12 / 96 die / 87 良品不一致");
+
+    // round-trip：导入 → 导出 → 再导入，逐字节一致且 die / 类别闭环。
+    var rtPath = Path.Combine(Path.GetTempPath(),
+        "wafermap-telv1-roundtrip-" + Guid.NewGuid().ToString("N") + ".rmp");
+    try
+    {
+        WaferMap.Export.TelV1MapExportWriter.WriteNeutral(telV1, rtPath);
+        if (!File.ReadAllBytes(telV1Path).SequenceEqual(File.ReadAllBytes(rtPath)))
+            throw new InvalidOperationException("TelV1 导出结果与真实样本不是逐字节一致");
+        var again = importer.ImportMap(rtPath);
+        if (again.Dies.Count != telV1.Dies.Count || again.GoodDies.Count() != telV1.GoodDies.Count())
+            throw new InvalidOperationException("TelV1 round-trip 后 die / 良品数不一致");
+        Console.WriteLine("  OK  真实样本解析 + 导出逐字节一致 + 再导入闭环通过（10×12 / 96 die / 87 良 / 9 不良）");
+    }
+    finally
+    {
+        try { File.Delete(rtPath); } catch (IOException) { }
+    }
+}
+
 Console.WriteLine("\n=== 全部自检通过 ===");

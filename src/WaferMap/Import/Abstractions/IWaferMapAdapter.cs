@@ -33,6 +33,8 @@ public enum WaferMapFormat
     Eg = 15,
     /// <summary>东京电子 TEL P8 V0 私有二进制图谱（.dat）：ASCII 头 + 逐行 (bin,flag) 记录。</summary>
     TelV0 = 16,
+    /// <summary>东京电子 TEL P8 V1 私有二进制图谱（.rmp）：u16 行数 + 逐行 6 字节头 + 5 字节/die（Parity 位域 + dieData）。</summary>
+    TelV1 = 17,
     Other,
 }
 

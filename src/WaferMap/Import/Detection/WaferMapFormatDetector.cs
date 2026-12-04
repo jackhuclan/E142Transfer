@@ -42,7 +42,8 @@ public sealed class WaferMapFormatDetector
         new KlarfMapReader(),
         new StfMapReader(),
         new EgMapReader(),
-        new TelV0MapReader());
+        new TelV0MapReader(),
+        new TelV1MapReader());
 
     /// <summary>识别文件应使用的 Reader。</summary>
     public IWaferMapReader Detect(string path)

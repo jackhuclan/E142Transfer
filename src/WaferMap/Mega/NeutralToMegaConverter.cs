@@ -120,6 +120,8 @@ public static class NeutralToMegaConverter
         WaferMapFormat.Eg => MapFileType.Tsk,
         // TelV0 是东京电子 P8 V0 图谱，参考项目已有 Tel 枚举，直接对应。
         WaferMapFormat.TelV0 => MapFileType.Tel,
+        // TelV1（RMP）同属东京电子 P8 图谱，一并映射到参考项目的 Tel 档。
+        WaferMapFormat.TelV1 => MapFileType.Tel,
         WaferMapFormat.Klarf => MapFileType.Klarf,
         WaferMapFormat.Sinf => MapFileType.MegaTXT,
         WaferMapFormat.Wm2 => MapFileType.MegaTXT,
